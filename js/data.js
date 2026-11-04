@@ -16,6 +16,10 @@
    - 2026-10-06: GATE dropped (v5), then the lean re-plan (v6): GRE parked,
      shortlist = TU Berlin / TU Darmstadt / TU Dortmund DS / FU Berlin DS (+ checks),
      APS timing risk, German B1 by Aug–Sep 2027. See the v5/v6 migrations in app.js.
+   - 2026-11-04: intake moved to Sept 2028 (Winter 2028/29) because the WS 2027/28
+     deadlines were unworkable (CONTENT_VERSION 7 -> 8). The plan stretches from
+     355 to 721 days; APS/IELTS/dMAT move to 2027; TU Berlin becomes conditional,
+     TUHH is dropped, KIT is a GRE-gated stretch. See the v8 migration in app.js.
 
    Unlike earlier versions, this plan is CALENDAR-ANCHORED: admission and
    exam deadlines are fixed dates, so Day 1 is always 2026-10-01 and
@@ -37,7 +41,7 @@ const BUFFER_SUNDAY = {
   morning: "—",
   daytime: "CATCH-UP & BUFFER — no new material, finish what slipped",
   deep1: "Weekly review in Career OS — re-rate skills honestly, tick roadmap tasks",
-  deep2: "Plan next week + check d-mat.de (Q1 2027 date) and the APS news page; uni pages in the Nov/Apr passes",
+  deep2: "Plan next week + check d-mat.de for new sitting dates and the APS news page; program pages in the Nov/Mar passes",
   deep3: "—",
   night: "Rest"
 };
@@ -54,12 +58,12 @@ const DEFAULT_STATE = {
      STRATEGY — read-only reference, shown on Dashboard / Roadmap
      ----------------------------------------------------------------- */
   strategy: {
-    primary: "Germany MS in CS/AI/Data Science, Winter 2027/28 (Summer 2028 is the fallback) — tuition-free public universities in job cities, no GRE. Core: TU Berlin CS, TU Darmstadt CS, TU Dortmund Data Science, FU Berlin Data Science. Check first: Passau AI Engineering (needs ≥35 ECTS maths — pre-check before paying). Stretch: HPI Potsdam, TUHH Data Science (its 1 Mar deadline likely precedes your APS certificate). Backup: Göttingen Applied CS. Apply to 4–6.",
-    secondary: "Funding is a bonus, not a lane: DAAD only if the India deadline in the portal still fits and you want to spend the week on it (skipped by default). Erasmus Mundus is dropped. Deutschlandstipendium after enrolment.",
-    aggressiveParallel: "None. German A1 → B1 runs inside this plan (it is part of the Germany lane). The next internship (SAP Labs India or another German-linked firm, 2027 batch) is an application task, not a second lane; Werkstudent readiness (portfolio project, DSA, LinkedIn) gets real hours only after the applications are in.",
-    option: "Quant / algo-trading plan — PARKED on 2026-10-01 (archived in Settings data, nothing deleted). Reopen only by an explicit decision, never by drift. Contingency if APS cannot be issued before the spring deadlines (it may need the completed degree): use the July–August deadlines (TU Darmstadt 15 Jul, TU Berlin 31 Aug) or move to the Summer 2028 intake (Passau opens 1 Nov–15 Dec 2027); the dMAT result stays valid and an IELTS is usually accepted for 2 years.",
-    deprioritized: "GATE CS (skipped 6 Oct 2026). GRE General is parked — decide on 15 Jan, default no; it only matters for KIT, Mannheim, RWTH and FAU AI. Off the list: TUM (GRE Q≥164, €4–6k/semester), Saarland (CGPA ≥75% and top-10% rank), Stuttgart (15 Jan deadline), Tübingen (grade ≤2.0), RWTH (1 Mar + GRE), FAU (€4,000/semester). Also: Erasmus Mundus rounds, US programs, telc German certificates (not on the visa list — use Goethe or ÖSD), the Goethe A2 exam (no legal value).",
-    notes: "Re-planned 2026-10-06 after the deep dive (reports/germany-ms-deep-dive-2026-10-06.md) and the Bennett credit audit (reports/bennett-credit-audit-2026-10-06.md). Day 1 = 1 Oct 2026, Day 355 = 20 Sept 2027. What decides this cycle: (1) CREDITS — maths is your thinnest area (~24 ECTS-equivalent), so Dortmund, FU Berlin, TU Berlin and Darmstadt fit while Passau (≥35) probably does not; (2) APS — the certificate needs the dMAT, and it is unconfirmed whether a student with 7 of 8 semesters done can get it before graduating (APS reply pending): if not, the May deadlines fail and you rely on July–August deadlines or Summer 2028; (3) MONEY — tuition-free states only (Berlin, Hesse, NRW today); Baden-Württemberg is €1,500/semester and TUM/FAU €4–6k; budget 5 semesters; (4) GERMAN — 84% of tech Werkstudent posts need it, so aim for B1 by Aug–Sep 2027 (A2 course Jan–May, B1 exam Jul–Aug; June is a stretch). CGPA is 7.80 (recomputed from the transcript); semester 7 has only 12 credits, so it can lift it to 7.97 at most — do not trade German or the dMAT for marks. IELTS is needed regardless of any university waiver (APS and the visa do not accept medium-of-instruction letters) — but not soon: prepare from 31 Oct, after the NPTEL exams, sit in mid-December, retake in late January if needed. Sleep: the 5h floor stays your call, but the research (AASM: ≤6h is inadequate; sleep consolidates new vocabulary) says drop the 23:30 light block, at minimum in the 7 days before each exam."
+    primary: "Germany MS in CS/AI/Data Science, Winter 2028/29 (arrive Sept 2028; Summer 2029 is the fallback) — tuition-free public universities in job cities. Core: TU Darmstadt, TU Dortmund Data Science, Passau AI Engineering (after a maths pre-check), Göttingen Applied CS and FU Berlin Data Science (a reach). TU Berlin only if semester-8 electives patch its theory-CS credits; KIT CS-INT is the one stretch, gated by a GRE. TUHH is out. Apply to 5–6.",
+    secondary: "Funding is a bonus, not a lane. DAAD's all-discipline master's scholarship is closed to India (checked 4 Nov 2026) and KfW Studienkredit is not open to you. The schemes you can actually apply to are loan scholarships — JN Tata (forms Jan–Mar), Narotam Sekhsaria (~Mar) and K.C. Mahindra (~30 Apr) — all in Jan–Apr 2028, before you hold an admission letter. Deutschlandstipendium only after enrolment.",
+    aggressiveParallel: "None. German runs inside this plan: A1 exam Dec 2026 → A2 course Jan–Jun 2027 → B1 course Jul–Nov 2027 → B1 exam Dec 2027–Jan 2028. The work year (a campus PPO if you get one, otherwise another job) is a job, not a second lane — it is also what builds the money for the blocked account.",
+    option: "Quant / algo-trading plan — PARKED (archived in Settings data, nothing deleted). Reopen only by an explicit decision, never by drift. Contingency: no offer by August 2028 → Summer 2029 (windows Oct 2028–Feb 2029) with the same APS, dMAT, IELTS and degree papers. Summer 2028 (apply Oct 2027–Feb 2028) is an optional accelerator decided on 1 Oct 2027; the default is to stay with Sept 2028.",
+    deprioritized: "GATE (skipped). GRE only as the gate for KIT (decide after a free diagnostic in July 2027). Off the list: TUM (EUR 4,600–6,800 per semester from WS 2027/28 and GRE Q≥164), RWTH (GRE Q≥167), Stuttgart (requirements could not be verified), TUHH (needs 30 CP of named maths; you have ~24), Saarland, Tübingen, FAU. Also: Erasmus Mundus, US programs, telc German certificates, the Goethe A2 exam (no legal value).",
+    notes: "Re-planned 4 Nov 2026 after you moved the intake from Winter 2027/28 to Sept 2028 (research: research_notes/Sept 2028 intake/). Day 1 = 1 Oct 2026, Day 721 = 20 Sep 2028. What this changes: (1) CALENDAR — the APS-before-graduation squeeze is gone: graduate in June 2027, collect the final documents, sit the dMAT, file APS in Oct–Nov 2027 (latest 15 Jan 2028; APS now advises filing after you graduate). (2) CREDITS — the official pages are stricter than the 6 Oct audit: TU Berlin excludes 'design and analysis of algorithms' from theoretical CS (you have ~6 of the 12 CP), Dortmund needs 16 CP maths and 8 CP statistics separately, Passau counts '35 ECTS maths incl. theoretical CS'. Use semester-8 electives to patch theory CS (~6 CP), statistics (3–4) and numerics — worth more than any exam. (3) LANGUAGE — one IELTS Academic (target 7.0, no band under 6.5) between 1 Aug and 31 Oct 2027: the visa wants proof under a year old and APS asks for a certificate copy; several universities accept a medium-of-instruction letter but the visa and APS do not. (4) MONEY — year 1 costs about ₹15.7–20.1 L with tuition at EUR 0; the blocked account needs about EUR 13,300 in 2028 (EUR 11,904 in 2026). Only a 22 LPA salary saves enough to cover it alone, so plan loan quotes and the Jan–Apr 2028 scholarships. (5) GERMAN — B1 is not an admission requirement, but it shortens settlement from 27 to 21 months and opens Werkstudent jobs. CGPA is 7.80; semester 8 can lift it to ~8.2 at best."
   },
 
   /* -----------------------------------------------------------------
@@ -72,13 +76,13 @@ const DEFAULT_STATE = {
      ----------------------------------------------------------------- */
   skills: [
     { id: "german", name: "German (CEFR)", category: "German", level: 0, target: 4,
-      note: "4/6 = Goethe B1 passed, all 4 modules (Modellsatz ≥60% per module before booking). True zero baseline on 1 Oct 2026. ~350–450 hours to B1 → 8–10 h/week average.",
+      note: "4/6 = Goethe B1 passed, all 4 modules (Modellsatz ≥60% per module before booking). True zero baseline on 1 Oct 2026. A1 exam 8/9 Dec 2026, A2 course Jan–Jun 2027, B1 course Jul–Nov 2027, B1 exam Dec 2027–Jan 2028. ~350–450 hours to B1 → about 6–8 h/week on average over 14 months.",
       history: [{ date: PLAN_START_DATE, level: 0, note: "Starting from zero" }] },
     { id: "english_test", name: "IELTS Academic", category: "Exams", level: 3.5, target: 5,
-      note: "5/6 = 7.0 overall, no band below 6.5 (TU Darmstadt asks 7.0, TU Berlin and Göttingen 6.5; APS and the visa need an approved certificate — medium-of-instruction letters are not accepted there). PROVISIONAL until your first full mock (31 Oct).",
+      note: "5/6 = 7.0 overall, no band below 6.5 (TU Darmstadt asks 7.0, TU Berlin and Göttingen 6.5; APS and the visa need an approved certificate — medium-of-instruction letters are not accepted there). Sit ONE computer-delivered test between 1 Aug and 31 Oct 2027 (the result must be under a year old at the visa; November is the retake slot) — a free practice test before then is only a diagnostic.",
       history: [{ date: PLAN_START_DATE, level: 3.5, note: "Provisional estimate" }] },
     { id: "dmat", name: "dMAT Core speed", category: "Exams", level: 2.5, target: 4,
-      note: "Core Module = figure sequences, mathematical equations, Latin squares — 20 items / 25 min each, NO note-taking. That's a working-memory load: practise exactly that format, and consider requesting ADHD accommodations (≥10 weeks before the test). Eligibility: APS exempts bachelor students who have not completed 7 semesters of a 4-year program — you complete semester 7 in Dec 2026; confirm with APS.",
+      note: "Core Module = figure sequences, mathematical equations, Latin squares — 20 items / 25 min each, NO note-taking. That's a working-memory load: practise exactly that format, and consider requesting ADHD accommodations (≥10 weeks before the test). Eligibility confirmed 4 Nov 2026: APS requires the dMAT for all B.Tech/B.Eng degrees. Sittings published: 16 Jan and 13 Mar 2027 (EUR 150, valid indefinitely, unlimited retakes); later 2027 dates are not announced yet — backstop: certificate in hand by 15 Jan 2028.",
       history: [{ date: PLAN_START_DATE, level: 2.5, note: "Provisional estimate" }] },
     { id: "toc", name: "Theory of Computation", category: "CS Foundations", level: 1, target: 4,
       note: "Feeds the TU Darmstadt entrance exam, Göttingen's aptitude test and admission interviews. Check = NPTEL weekly assignments ≥70%. MOOCs do NOT add ECTS — this is for tests/interviews, not credit matching.",
@@ -107,7 +111,7 @@ const DEFAULT_STATE = {
   ],
 
   /* -----------------------------------------------------------------
-     ROADMAP — 6 phases, Day 1 = 1 Oct 2026 → Day 355 = 20 Sep 2027.
+     ROADMAP — 7 phases, Day 1 = 1 Oct 2026 → Day 721 = 20 Sep 2028.
      Explicit day-by-day plans for Days 1–21; every other day falls back
      to its phase's weekly template (dayTemplate, indexed by weekday).
      ----------------------------------------------------------------- */
@@ -147,13 +151,12 @@ const DEFAULT_STATE = {
       ]}
     ]},
 
-    { phase: "Phase 1 — Credits, IELTS & German A1 (15 Oct – 1 Dec 2026)", range: [15, 62],
+    { phase: "Phase 1 — NPTEL, placements & German A1 (15 Oct – 1 Dec 2026)", range: [15, 62],
       dayTemplate: weekTemplate(
-        { morning: "German: 1 Nicos Weg episode + Anki A1 (10 min)", daytime: "Work-window micro-slots (25-min Quick timer): Anki + IELTS vocabulary + 1 reading passage", deep1: "IELTS — this week's skill block (Writing / Speaking / Reading / Listening) + error log", deep2: "Application admin: credit-audit table / letters / document chase", deep3: "Light: Anki (German) + plan tomorrow — first block to cut", night: "2-sentence recap + log hours" },
-        { morning: "—", daytime: "IELTS full timed mock (3h) + review", deep1: "Credit audit / letter drafting (long block)", deep2: "German long session: Nicos Weg ×3 + 1 grammar video", deep3: "—", night: "Rest" },
+        { morning: "German: Anki A1 + Nicos Weg (the Day-by-Day Plan page has the exact lessons)", daytime: "Work-window micro-slots: Anki, GD/case practice, NPTEL recall (until 25 Oct)", deep1: "Placement-prep block (GD programme / cases) — or NPTEL until 25 Oct", deep2: "German deep block: grammar, workbook, writing", deep3: "Light: Anki + plan tomorrow", night: "2-sentence recap + log hours" },
+        { morning: "—", daytime: "Mocks (placement or Goethe A1 sets) + an hour outside", deep1: "Full mock + debrief", deep2: "German tutor session (speaking)", deep3: "—", night: "Rest" },
         BUFFER_SUNDAY,
-        { 2: { deep1: "IELTS Writing Task 2, timed — self-score with the band descriptors" },
-          4: { deep2: "Applications: credit audit / APS paperwork / Bennett document chase" } }
+        {}
       ),
       weeks: [
       { title: "Days 15–21 (15–21 Oct): NPTEL exams first, credit audit in 30-minute slices", days: "15-21", tasks: [
@@ -189,133 +192,147 @@ const DEFAULT_STATE = {
         { d: 30, morning: "Nicos Weg + Anki", daytime: "Micro-slots: Anki (German)", deep1: "APS documents: scan and name every file in checklist order", deep2: "German: Nicos Weg", deep3: "Anki", night: "Recap + log" },
         { d: 31, morning: "—", daytime: "IELTS DIAGNOSTIC: one full timed mock (about 3h) — just to see where you are; no pressure", deep1: "Review the mock; write down your two weakest areas", deep2: "German long session: Nicos Weg ×3", deep3: "—", night: "Rest" }
       ]},
-      { title: "Days 36–49 (5–18 Nov): IELTS prep, letters, re-verification", days: "36-49", tasks: [
-        "IELTS prep: weekly timed sections, one full mock around 15 Nov, writing feedback twice (no exam yet)",
-        "Draft motivation letter v1 (own words) and a tabular CV",
-        "Re-verify each program's WS 2027/28 deadline and requirements page (15 Nov) — edit the dates in the Applications tracker",
-        "Apply for the next internship before Deloitte ends on 1 Dec: SAP Labs India or another German-linked firm (check the real eligibility)"
-      ], resources: ["ielts-idp", "dw-nicos", "arbeitnow"] },
-      { title: "Days 50–62 (19 Nov – 1 Dec): IELTS booked, A1 done, Gate 1", days: "50-62", tasks: [
-        "IELTS: second full mock around 28 Nov, then book the mid-December computer-delivered sitting (target 7.0, no band under 6.5)",
-        "German: Nicos Weg A1 finished and the free certificate test taken",
-        "Gate 1: credit audit, APS paperwork and letter drafts done; you know the APS rule for a 7-of-8-semester student",
-        "Deloitte internship ends 1 Dec — the day block opens from Day 63"
+      { title: "Days 36–49 (5–18 Nov): German A1 push, placement prep, semester-8 electives", days: "36-49", tasks: [
+        "Choose semester-8 electives that patch your credits: ~6 CP of theory CS (formal languages, computability, complexity or logic), 3–4 of statistics and a numerics/linear-algebra course if offered — ask Bennett's registrar this week; this decides TU Berlin, Dortmund and Passau",
+        "Email Bennett for: syllabi with contact hours, a '168 credits = 240 ECTS' letter, grading scale + pass mark, CGPA→%, a medium-of-instruction letter, and when a provisional and the original degree certificate will be issued",
+        "Email Passau your course list: do Algorithms and Automata count in the '35 ECTS maths incl. theoretical CS'? (they offer no pre-assessment)",
+        "Follow the Day-by-Day Plan page: Goethe A1 mocks, tutor sessions, GD/interview preparation for placements"
+      ], resources: ["dw-nicos", "goethe-a1-practice", "italki"] },
+      { title: "Days 50–62 (19 Nov – 1 Dec): A1 booked and rehearsed, Deloitte reference, Gate 1", days: "50-62", tasks: [
+        "Confirm the Goethe A1 booking for 8 or 9 Dec (booking closes 20 Nov; passport is the only accepted ID)",
+        "German: finish the Nicos Weg content phase, take the free A1 final test on 22 Nov, then exam-only practice from 23 Nov",
+        "Deloitte ends 1 Dec: ask for the internship certificate and one recommendation letter before you log off",
+        "Gate 1: electives chosen, Bennett documents requested, Passau question sent, A1 exam booked"
       ], resources: ["dw-nicos", "goethe-a1-practice"] }
     ]},
 
-    { phase: "Phase 2 — Documents, A1 → A2 & dMAT readiness (2 Dec 2026 – 15 Jan 2027)", range: [63, 107],
+    { phase: "Phase 2 — A1 exam, final semester & placements (2 Dec 2026 – 31 May 2027)", range: [63, 243],
       dayTemplate: weekTemplate(
-        { morning: "German: Anki A1 + Nicos Weg", daytime: "Day block (no Deloitte): German A1 sprint (1.5h) + application documents (2h)", deep1: "Application documents: letters / credit audit / APS file", deep2: "IELTS prep until the mid-December sitting (retake prep if needed), then dMAT Core drills", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
-        { morning: "—", daytime: "Goethe A1 Modellsatz / Practice Set — timed, full", deep1: "italki speaking session (1h)", deep2: "dMAT drill set (timed, NO notes)", deep3: "—", night: "Rest" },
+        { morning: "German: Anki + Nicos Weg A2 / Deutschtrainer", daytime: "College or internship — micro-slots: Anki, one listening item", deep1: "Internship / project work, or dMAT drills before the March sitting", deep2: "German: A2 homework + one tutor-corrected text", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
+        { morning: "—", daytime: "Goethe A2 class (weekend batch, 08:00–13:30)", deep1: "dMAT timed mock (if you are sitting it) or placement mock", deep2: "German speaking practice", deep3: "—", night: "Rest" },
         BUFFER_SUNDAY
       ),
       weeks: [
-      { title: "Days 63–72 (2–11 Dec): A1 finish + dMAT watch", days: "63-72", tasks: [
-        "Register for the Q1 2027 dMAT the day g.a.s.t. opens it (check d-mat.de weekly)",
-        "Request dMAT accommodations at least 10 weeks before the test if you need them",
-        "German: take the A1 certificate test; italki speaking 2×/week",
-        "Letters: motivation letter v2 and two human reviews (not AI)"
-      ], resources: ["dmat-faq", "dw-nicos", "italki"] },
-      { title: "Days 73–92 (12–31 Dec): Semester 7 results + APS file", days: "73-92", tasks: [
-        "Add the semester 7 marksheets to the APS file and follow the checklist APS gave you",
-        "Book the Goethe exams you actually want (A1 paper only if Passau stays on the list; skip the A2 exam)",
-        "Letters v3 per program (FU Berlin, Dortmund, Darmstadt, TU Berlin)",
-        "German: timed A1 practice sets; start A2 vocabulary",
-        "Sit IELTS Academic in mid-December (target 7.0 overall, no band under 6.5; results in 1–2 days) — retake in late January if needed"
-      ], resources: ["aps-leaflet", "goethe-a1-practice", "italki"] },
-      { title: "Days 93–107 (1–15 Jan): A2 course, GRE decision, Gate 2", days: "93-107", tasks: [
-        "Start the A2 course (Goethe New Delhi weekend batch, 9 Jan)",
-        "dMAT Core drills from the official prep PDF — 3 h/week",
-        "Decide GRE on 15 Jan (default: no); if yes, book Feb–Mar and add KIT/Mannheim to the list",
-        "Gate 2 review on Day 107"
-      ], resources: ["goethe-delhi-courses", "dmat-prep", "powerprep"] }
+      { title: "Days 63–92 (2–31 Dec): A1 exam, semester-7 results, placement outcome", days: "63-92", tasks: [
+        "Sit the Goethe A1 exam on 8 or 9 Dec (New Delhi, computer-based; passport + booking confirmation); the result appears on MeinGoethe on the date shown at registration",
+        "Semester 7 results in: update the credit table (theory CS, statistics, maths) and confirm your semester-8 electives are registered",
+        "Placements: follow the GD/interview rounds — if an offer comes, read the notice period, bond and start date before accepting; they decide when you can leave in 2028",
+        "Write down Passau's reply: do algorithms/automata count as maths/theory CS? (it decides whether Passau stays core)"
+      ], resources: ["goethe-a1-practice", "aps-dmat", "uni-assist-checklist"] },
+      { title: "Days 93–152 (1 Jan – 1 Mar 2027): A2 course, final semester, dMAT decision", days: "93-152", tasks: [
+        "Start the A2 course (Goethe New Delhi weekend batch, 9 Jan) — skip the A2 exam (no legal value)",
+        "dMAT: decide by 15 Feb whether to sit on 13 Mar 2027 (register by 1 Mar, EUR 150, credit card; results 5 Apr). It is valid indefinitely and no later 2027 date is published yet — if you skip it, the backstop is a certificate in hand by 15 Jan 2028",
+        "Final semester: keep a one-page note per theory/statistics course (topics, hours, assessment) — you will need it for the module descriptions",
+        "Keep the German habit alive through the internship start: 20 minutes a day is the minimum"
+      ], resources: ["goethe-delhi-courses", "dmat-prep", "dmat-faq"] },
+      { title: "Days 153–213 (2 Mar – 30 Apr 2027): dMAT sitting, application plan", days: "153-213", tasks: [
+        "dMAT on 13 Mar 2027 if you registered; otherwise check d-mat.de in April for the first H2-2027 date",
+        "Write the one-page application plan: 5 core programs plus the two gates (TU Berlin theory CP, KIT GRE) — update the Applications tracker",
+        "A2 course continues; do not book B1 yet",
+        "Note your job's expected start date and notice period against a Sept 2028 departure"
+      ], resources: ["dmat-prep", "aps-dmat"] },
+      { title: "Days 214–243 (1–31 May 2027): graduation preparation, Gate 2", days: "214-243", tasks: [
+        "Request final marksheets (semesters 1–8), the provisional certificate and the official transcript; ask when the original degree certificate will be issued",
+        "Collect a syllabus booklet with contact hours, the 168 = 240 ECTS letter, the grading scale/pass mark and the medium-of-instruction letter",
+        "Ask one referee (manager or professor) for a letter while it is fresh — no core program requires one",
+        "Gate 2 review on Day 243"
+      ], resources: ["aps-leaflet", "uni-assist-checklist"] }
     ]},
 
-    { phase: "Phase 3 — dMAT, APS & letters (16 Jan – 31 Mar 2027, final semester)", range: [108, 182],
+    { phase: "Phase 3 — Graduate, work, GRE gate & IELTS (1 Jun – 31 Oct 2027)", range: [244, 396],
       dayTemplate: weekTemplate(
-        { morning: "German: Anki A2 + DW Deutschtrainer", daytime: "College + micro-slots: dMAT Core drill (Latin squares / figure sequences — 25-min timed, NO notes)", deep1: "dMAT Core drills + CS foundations until the dMAT → then letters and CV", deep2: "dMAT General Academic reading set (timed) / application documents", deep3: "Light: Anki + plan tomorrow — cut entirely in exam weeks", night: "Recap + log" },
-        { morning: "—", daytime: "Goethe A2 class (08:00–13:30, weekend batch) — or Nicos Weg A2 if on the weekday batch", deep1: "dMAT full timed mock", deep2: "Review the mock", deep3: "—", night: "Rest" },
-        { morning: "—", daytime: "Goethe A2 class (08:00–13:30) — then CATCH-UP & BUFFER", deep1: "Weekly review in Career OS", deep2: "Check d-mat.de / APS status / uni pages", deep3: "—", night: "Rest" }
-      ),
-      weeks: [
-      { title: "Days 108–143 (16 Jan – 20 Feb): dMAT sprint + A2 course", days: "108-143", tasks: [
-        "Sit the dMAT when the date is published (ideally by ~20 Feb) and forward the certificate to APS the day it arrives",
-        "dMAT drills — 3 h/week, 6 h/week in the final 3 weeks (practise without notes)",
-        "Follow the A2 course without skipping — it is the ADHD scaffold through the crunch",
-        "GRE only if you decided yes on 15 Jan: sit it by mid-February"
-      ], resources: ["dmat-prep", "goethe-delhi-courses", "aps-dmat"] },
-      { title: "Days 144–162 (21 Feb – 11 Mar): APS dossier + final letters", days: "144-162", tasks: [
-        "Submit or finish the APS dossier per the checklist APS gave you; keep the courier tracking number",
-        "Final motivation letters and CV for every program (two human reviews)",
-        "Check APS status weekly and write down the date the certificate will issue",
-        "Gather the uni-assist / VPD paperwork for Passau, FU Berlin and TU Berlin"
-      ], resources: ["aps-india", "uni-assist-checklist", "tum-style-guide"] },
-      { title: "Days 163–182 (12–31 Mar): APS certificate, VPDs filed, Gate 3", days: "163-182", tasks: [
-        "APS certificate issued, or written APS status in hand",
-        "File uni-assist VPDs at least 8 weeks before the deadline (31 May deadlines → by ~5 Apr)",
-        "Freeze the final list at 4–6 programs",
-        "Gate 3 review on Day 182"
-      ], resources: ["uni-assist-checklist"] }
-    ]},
-
-    { phase: "Phase 4 — Applications & German B1 (1 Apr – 15 Jul 2027)", range: [183, 288],
-      dayTemplate: weekTemplate(
-        { morning: "German: Anki B1 + DW slow news", daytime: "College (until May) → then portfolio project: deployed applied-AI/MLOps build", deep1: "Applications: one program at a time end to end (documents, portal, uni-assist)", deep2: "German B1: course / Nicos Weg B1 + one written text for tutor correction", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
-        { morning: "—", daytime: "Aptitude-test prep: CS theory mock + DS/OS/DB drills (Darmstadt exam, Göttingen test)", deep1: "German speaking practice (B1 speaking is in pairs)", deep2: "NeetCode 150 — 3 problems", deep3: "—", night: "Rest" },
+        { morning: "German: Anki B1 + one Nicos Weg B1 / course homework", daytime: "Work (or job search) — micro-slots: Anki, a listening item", deep1: "Evening block 1: this month's admin item (documents / IELTS prep / GRE diagnostic)", deep2: "German B1 course homework + one written text for correction", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
+        { morning: "—", daytime: "IELTS full timed mock (from August) or B1 mock", deep1: "Review the mock; write down the two weakest areas", deep2: "German speaking practice (B1 speaking is in pairs)", deep3: "—", night: "Rest" },
         BUFFER_SUNDAY
       ),
       weeks: [
-      { title: "Days 183–212 (1–30 Apr): VPDs, Göttingen, A2 course ends", days: "183-212", tasks: [
-        "Göttingen 15 Apr (only if kept as a backup; it includes a 60-minute aptitude test)",
-        "VPDs filed at uni-assist where needed; confirm that each application portal is open",
-        "A2 course ends ~1 May — skip the A2 exam (no legal value)",
-        "2 recorded mock admission interviews or aptitude-test mocks (Darmstadt, Göttingen)"
-      ], resources: ["uni-assist-checklist", "tud-examples"] },
-      { title: "Days 213–243 (1–31 May): Dortmund, Passau, FU Berlin + graduation", days: "213-243", tasks: [
-        "Dortmund (cautious date 15 May — verify), Passau and FU Berlin on 31 May: submit one at a time",
-        "HPI ~1 Jun and its scholarship ~12 May — only if you kept it",
-        "Graduate from Bennett (May) — request final transcripts and the degree certificate immediately",
-        "Start B1 (Goethe online live course or Nicos Weg B1 + italki) and book B1 modules (dates open ~2–2.5 months ahead)"
-      ], resources: ["goethe-delhi-courses", "dw-nicos", "italki"] },
-      { title: "Days 244–273 (1–30 Jun): TU Berlin + TU Darmstadt windows, internships", days: "244-273", tasks: [
-        "TU Berlin opens 1 Jun (to 31 Aug) and TU Darmstadt 1 Jun–15 Jul — assemble both now",
-        "Internship and Werkstudent leads: SAP Labs India (2027 batch) and German firms' India centres",
-        "Portfolio project: CI + tests + deployment (Made With ML)",
-        "Mid-June B1 mock exams: if every module is ≥60%, a June/July sitting is realistic"
-      ], resources: ["made-with-ml", "neetcode", "goethe-b1-practice"] },
-      { title: "Days 274–288 (1–15 Jul): TU Darmstadt, blocked account, Gate 4", days: "274-288", tasks: [
-        "TU Darmstadt 15 Jul — the paper documents must ARRIVE by then (courier early)",
-        "Submit TU Berlin as soon as it is ready (deadline 31 Aug)",
-        "Blocked-account money ready (€11,904 in 2026 — check the 2027 figure)",
-        "Gate 4 review on Day 288"
-      ], resources: ["goethe-b1-practice", "visa-faq"] }
+      { title: "Days 244–273 (1–30 Jun 2027): graduation and documents", days: "244-273", tasks: [
+        "Graduate: collect the final transcript, provisional and original degree certificates, the thesis/capstone report and certified copies",
+        "Start the B1 course (Goethe online live or Delhi evening batch, July start) — book your seat now",
+        "Job: read your contract — notice period and bond — and write down your latest possible departure date for Sept 2028",
+        "Create the application folder: one subfolder per program (highlighted module descriptions, transcript, certificates)"
+      ], resources: ["goethe-delhi-courses", "uni-assist-checklist"] },
+      { title: "Days 274–335 (1 Jul – 31 Aug 2027): GRE gate and IELTS booking", days: "274-335", tasks: [
+        "KIT gate (early July): take a free ETS PowerPrep diagnostic — GO only if Quant is ≥ ~163 cold and AWA 4.0 looks plausible; NO-GO ends the KIT idea and you add nothing else",
+        "Book IELTS Academic (computer, INR 19,000) for Sep–Oct and start about six weeks of preparation on 1 Aug after a free practice test",
+        "B1 course in progress: 4–6 hours a week outside class",
+        "If you have not sat the dMAT: register for the first published H2-2027 sitting"
+      ], resources: ["ielts-idp", "powerprep", "dmat-faq"] },
+      { title: "Days 336–396 (1 Sep – 31 Oct 2027): IELTS sat, dMAT, APS file, Gate 3", days: "336-396", tasks: [
+        "Sit IELTS Academic by 31 Oct (target 7.0, no band under 6.5); keep November as the retake slot",
+        "dMAT certificate in hand (or a sitting booked) — APS cannot issue without it",
+        "Assemble the APS file with the COMPLETE final documents (marksheets 1–8, degree or provisional certificate under a year old, IELTS copy, A1 certificate) — nothing can be added later for the same APS procedure",
+        "1 Oct decision gate: Summer 2028 (apply Oct 2027–Feb 2028, needs APS by ~Nov) or stay with Sept 2028 — default: stay. Gate 3 review on Day 396"
+      ], resources: ["aps-leaflet", "ielts-idp"] }
     ]},
 
-    { phase: "Phase 5 — Departure (16 Jul – 20 Sep 2027)", range: [289, 355],
+    { phase: "Phase 4 — APS, B1 & the shortlist (1 Nov 2027 – 31 Jan 2028)", range: [397, 488],
       dayTemplate: weekTemplate(
-        { morning: "German: Anki B1 + DW news", daytime: "Logistics block — one task a day: visa / blocked account / insurance / housing / Anmeldung booking", deep1: "German B1 exam prep — timed module practice", deep2: "Werkstudent prep: NeetCode ×2 + CV + 5 LinkedIn connections", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
-        { morning: "—", daytime: "TU Darmstadt entrance-exam prep if you applied and are not exempt (logic, maths, theory, DB/architecture)", deep1: "German speaking practice", deep2: "Portfolio project polish", deep3: "—", night: "Rest" },
+        { morning: "German: Anki B1 + DW slow news", daytime: "Work — micro-slots: Anki, a listening item", deep1: "Evening block 1: this month's admin item (APS, letters, GRE prep)", deep2: "German B1 exam prep — timed module practice", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
+        { morning: "—", daytime: "B1 full mock or GRE practice test", deep1: "Letters: one program at a time", deep2: "German speaking practice", deep3: "—", night: "Rest" },
         BUFFER_SUNDAY
       ),
       weeks: [
-      { title: "Days 289–304 (16–31 Jul): Admit → visa appointment the same week", days: "289-304", tasks: [
-        "The week you get an admit: book the VFS visa appointment (appointments can't be moved earlier)",
-        "Open the blocked account and buy health insurance (visa start follows insurance start)",
-        "Apply to the Studierendenwerk dorm immediately; scam-check every WG-Gesucht offer",
-        "Sit B1 Reading + Listening modules"
+      { title: "Days 397–440 (1 Nov – 14 Dec 2027): APS filed, B1 booked", days: "397-440", tasks: [
+        "File APS (INR 18,000) in Oct–Nov — the latest safe date is 15 Jan 2028; the certificate then lands in Feb–Mar (plan about ten weeks)",
+        "Email APS (info@aps-india.de): confirm that the certificate is valid indefinitely and whether the language-certificate copy (checklist item 12) is mandatory",
+        "Re-verify every program's WS 2028/29 page (dates, language, credits, state tuition news) and edit the dates in the Applications tracker",
+        "Book the Goethe B1 modules (dates open about 2–2.5 months ahead); retake IELTS only if one band is short"
+      ], resources: ["aps-india", "goethe-b1-practice", "uni-assist-checklist"] },
+      { title: "Days 441–488 (15 Dec 2027 – 31 Jan 2028): B1, GRE (if GO), letters, Gate 4", days: "441-488", tasks: [
+        "Sit the Goethe B1 modules (Dec–Jan; backstop 30 Apr 2028) — B1 is not needed for admission",
+        "If the GRE gate was GO: sit the GRE by 31 Jan (target V≥155, Q≥166, AWA≥4.0; it also exempts you from the Darmstadt exam); retake buffer Feb–Mar",
+        "Draft the motivation letter (≤300 words for Göttingen), the tabular CV, the Dortmund statistical report and the Passau abstract; two human reviews, no AI",
+        "JN Tata forms open around 5 Jan: start the scholarship applications. Gate 4 review on Day 488: APS filed, shortlist frozen, funding plan written down"
+      ], resources: ["goethe-b1-practice", "jntata", "sbi-edvantage"] }
+    ]},
+
+    { phase: "Phase 5 — Applications & scholarships (1 Feb – 15 Jul 2028)", range: [489, 654],
+      dayTemplate: weekTemplate(
+        { morning: "German: Anki B1 + DW slow news", daytime: "Work — micro-slots: Anki, a listening item", deep1: "Applications: one program at a time end to end (documents, portal, uni-assist)", deep2: "German B1/B2 practice (optional after the B1 exam)", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
+        { morning: "—", daytime: "Göttingen aptitude-test prep (April) or interview practice", deep1: "Documents: review and polish", deep2: "Scholarship / loan paperwork", deep3: "—", night: "Rest" },
+        BUFFER_SUNDAY
+      ),
+      weeks: [
+      { title: "Days 489–548 (1 Feb – 31 Mar 2028): APS certificate, VPDs, loan scholarships", days: "489-548", tasks: [
+        "APS certificate issued (or its written status in hand)",
+        "Request uni-assist VPDs at least 8 weeks before each deadline: FU Berlin and Passau (31 May) by 5 Apr, Dortmund (15 Jun) by 20 Apr",
+        "Apply to JN Tata (forms about 5 Jan–29 Mar) and Narotam Sekhsaria (~23 Mar); K.C. Mahindra by ~30 Apr — none needs an admission letter",
+        "Get education-loan quotes (SBI Global Ed-Vantage, Credila) and ask whether the sanction letter can name the blocked account"
+      ], resources: ["uni-assist-checklist", "jntata", "sbi-edvantage", "credila"] },
+      { title: "Days 549–609 (1 Apr – 31 May 2028): Göttingen, Dortmund, Passau, FU Berlin", days: "549-609", tasks: [
+        "Göttingen by Fri 14 Apr (15 Apr is a Saturday); a 60-minute online aptitude test follows",
+        "Dortmund (window 15 Mar–15 Jun, via uni-assist): statistical report and self-disclosure — submit as soon as APS is in",
+        "Passau (1 Apr–31 May) and FU Berlin (31 May): submit by about 24 May",
+        "HPI (1 Jun) and KIT (15 Jun) only if you kept them"
+      ], resources: ["uni-assist-checklist"] },
+      { title: "Days 610–654 (1 Jun – 15 Jul 2028): TU Darmstadt, TU Berlin, Gate 5", days: "610-654", tasks: [
+        "TU Darmstadt opens 1 Jun: courier the paper documents by about 3 Jul so they ARRIVE before 15 Jul",
+        "TU Berlin (1 Jun–31 Aug) only if the theory credits were patched — one master's application per semester",
+        "Give notice at work per your contract; open the blocked account when the first offer lands (plan about EUR 13,300; re-check the Embassy page)",
+        "Gate 5 review on Day 654: every planned application submitted"
+      ], resources: ["visa-faq", "goethe-b1-practice"] }
+    ]},
+
+    { phase: "Phase 6 — Admits, visa & departure (16 Jul – 20 Sep 2028)", range: [655, 721],
+      dayTemplate: weekTemplate(
+        { morning: "German: Anki B1 + DW news", daytime: "Logistics block — one task a day: visa / blocked account / insurance / housing / Anmeldung booking", deep1: "German B1/B2 practice — timed module practice", deep2: "Werkstudent prep: CV + saved searches + 5 LinkedIn connections", deep3: "Light: Anki + plan tomorrow", night: "Recap + log" },
+        { morning: "—", daytime: "Packing + document copies, or TU Darmstadt exam prep if invited and not exempt", deep1: "German speaking practice", deep2: "Portfolio polish", deep3: "—", night: "Rest" },
+        BUFFER_SUNDAY
+      ),
+      weeks: [
+      { title: "Days 655–701 (16 Jul – 31 Aug 2028): admits → visa appointment the same day", days: "655-701", tasks: [
+        "The day an admission letter arrives: book the VFS visa appointment, buy health insurance and apply to the Studierendenwerk",
+        "Blocked account funded; loan sanction in place; first-year budget checked (about ₹15.7–20.1 L with tuition at EUR 0)",
+        "TU Darmstadt entrance exam (first week of September) only if invited and not GRE-exempt — it conflicts with the visa timeline",
+        "TU Berlin by 31 Aug if you kept it. Gate 6 review on Day 701"
       ], resources: ["visa-faq", "daad-registering"] },
-      { title: "Days 305–335 (1–31 Aug): B1 + Darmstadt exam prep + Werkstudent CV + Gate 5", days: "305-335", tasks: [
-        "Sit B1 Writing + Speaking modules (₹4,700 each)",
-        "TU Darmstadt entrance exam falls in the first week of September, on campus: plan travel and visa timing now",
-        "Werkstudent CV (1–2 pages, tabular, English) + saved searches on LinkedIn, StepStone, Arbeitnow, GermanTechJobs",
-        "Gate 5 review on Day 335"
-      ], resources: ["arbeitnow", "germantechjobs", "neetcode"] },
-      { title: "Days 336–355 (1–20 Sep): Fly, land, register", days: "336-355", tasks: [
-        "TU Darmstadt entrance exam (~first week of September) if you applied and are not exempt",
-        "Retake any failed B1 module (or book it in Germany)",
-        "Fly; book the Anmeldung appointment for within 2 weeks of moving in",
-        "FINAL: on campus, enrolled, registered — Day 355"
-      ], resources: ["daad-registering"] }
+      { title: "Days 702–721 (1–20 Sep 2028): fly, land, register", days: "702-721", tasks: [
+        "Visa in hand; flights and the first two weeks of housing settled",
+        "Fly; book the Anmeldung appointment for within two weeks of moving in",
+        "Enrol; open a bank account; start the Deutschlandstipendium winter round (Aug–Oct) and the Werkstudent search",
+        "FINAL: on campus, enrolled, registered — Day 721"
+      ], resources: ["daad-registering", "arbeitnow", "germantechjobs"] }
     ]}
   ],
 
@@ -323,10 +340,10 @@ const DEFAULT_STATE = {
      COURSES / RESOURCE LIBRARY — verified 1 Oct 2026 (free first)
      ----------------------------------------------------------------- */
   courses: [
-    { id: "powerprep", name: "ETS POWERPREP tests 1 & 2 (+ PLUS, $44.95 each)", url: "https://www.ets.org/gre/test-takers/general-test/prepare/powerprep.html", category: "Exams — GRE", cost: "Free (2 tests)", status: "not-started", notes: "OPTIONAL: GRE is parked until the 15 Jan decision. If you add it, Test 1 cold = diagnostic. Save Test 2 for the final 3 weeks. Buy 1–2 PLUS tests." },
-    { id: "gregmat", name: "GregMat+", url: "https://www.gregmat.com/", category: "Exams — GRE", cost: "$11.99/month", status: "not-started", notes: "OPTIONAL (GRE parked until 15 Jan). The most-recommended course on r/GRE (community consensus). Follow one study plan, don't hop." },
+    { id: "powerprep", name: "ETS POWERPREP tests 1 & 2 (+ PLUS, $44.95 each)", url: "https://www.ets.org/gre/test-takers/general-test/prepare/powerprep.html", category: "Exams — GRE", cost: "Free (2 tests)", status: "not-started", notes: "OPTIONAL: only for the KIT gate (free diagnostic in July 2027). If you add it, Test 1 cold = diagnostic. Save Test 2 for the final 3 weeks. Buy 1–2 PLUS tests." },
+    { id: "gregmat", name: "GregMat+", url: "https://www.gregmat.com/", category: "Exams — GRE", cost: "$11.99/month", status: "not-started", notes: "OPTIONAL (only if the July 2027 KIT gate is a GO). The most-recommended course on r/GRE (community consensus). Follow one study plan, don't hop." },
     { id: "ielts-idp", name: "IELTS Academic — IDP India booking", url: "https://ieltsidpindia.com/information/ielts-test-fee", category: "Exams — English", cost: "₹19,000", status: "not-started", notes: "Computer-delivered: results in 1–2 days. Target 7.0, no band below 6.5." },
-    { id: "dmat-faq", name: "dMAT India FAQ (check weekly for the Q1 2027 date)", url: "https://www.d-mat.de/en/faq-graduate-students-india/", category: "Exams — dMAT", cost: "€150 test", status: "not-started", notes: "Register via g.a.s.t. the day it opens. Accommodation requests ≥10 weeks before the test." },
+    { id: "dmat-faq", name: "dMAT India FAQ (sittings 16 Jan and 13 Mar 2027; check d-mat.de each quarter)", url: "https://www.d-mat.de/en/faq-graduate-students-india/", category: "Exams — dMAT", cost: "€150 test", status: "not-started", notes: "Register via g.a.s.t. the day it opens. Accommodation requests ≥10 weeks before the test." },
     { id: "dmat-prep", name: "dMAT official prep PDF (Core + General Academic)", url: "https://www.d-mat.de/wp-content/uploads/2026/09/260902_dMAT_General-Academic-Module_Preparatoy-Materials_EN.pdf", category: "Exams — dMAT", cost: "Free", status: "not-started", notes: "Plus 5 official tutorial videos and a portal demo on d-mat.de. Practise without notes — the real test allows none." },
     { id: "aps-india", name: "APS India — registration & checklist", url: "https://aps-india.de/", category: "Applications", cost: "₹18,000", status: "not-started", notes: "Courier the dossier by 31 Oct. Certificate issues only after the dMAT certificate is checked." },
     { id: "tum-sample-test", name: "TUM MSc Informatics sample written test", url: "https://www.cit.tum.de/fileadmin/w00byx/cit/Studium/Studiengaenge/Master_Informatik/sample-test_Master_application1.pdf", category: "Exams — University tests", cost: "Free", status: "not-started", notes: "2023 sample, 3 problems. Real test: 90 min, logic / maths / theory / DB-architecture-Java." },
@@ -337,7 +354,7 @@ const DEFAULT_STATE = {
     { id: "dw-nicos", name: "DW Nicos Weg (A1–B1, free certificate per level)", url: "https://learngerman.dw.com/en/nicos-weg/c-36519789", category: "German", cost: "Free", status: "not-started", notes: "The core spine. ~2-min episodes suit ADHD short sessions." },
     { id: "dw-hub", name: "DW Learn German hub (Deutschtrainer, Artikeltrainer, Kurz und leicht)", url: "https://learngerman.dw.com/en/learn-german/s-9528", category: "German", cost: "Free", status: "not-started", notes: "" },
     { id: "anki-a1", name: "Anki deck — Goethe A1 word list", url: "https://ankiweb.net/shared/info/293204297", category: "German", cost: "Free", status: "not-started", notes: "Use instead of generic frequency decks." },
-    { id: "anki-b1", name: "Anki deck — Goethe B1 Wortliste", url: "https://ankiweb.net/shared/info/1586166030", category: "German", cost: "Free", status: "not-started", notes: "From May 2027." },
+    { id: "anki-b1", name: "Anki deck — Goethe B1 Wortliste", url: "https://ankiweb.net/shared/info/1586166030", category: "German", cost: "Free", status: "not-started", notes: "From July 2027 (B1 course); exam Dec 2027–Jan 2028." },
     { id: "goethe-a1-practice", name: "Goethe A1 model & practice exams", url: "https://www.goethe.de/en/spr/prf/ueb/pa1.html", category: "German", cost: "Free", status: "not-started", notes: "Timed practice from December." },
     { id: "goethe-b1-practice", name: "Goethe B1 model & practice exams", url: "https://www.goethe.de/ins/mm/en/m/spr/prf/gzb1/ueb.html", category: "German", cost: "Free", status: "not-started", notes: "≥60% per module before booking." },
     { id: "goethe-delhi-courses", name: "Goethe-Institut New Delhi — course dates (Intensive 160)", url: "https://www.goethe.de/ins/in/en/sta/del/kur/tup.cfm", category: "German", cost: "₹28,500 per level", status: "not-started", notes: "A2: weekend 9 Jan–1 May (Sat/Sun 08:00–13:30) or weekday 11 Jan–7 Apr (17:30). Fixed class times = the ADHD scaffold. Book only on goethe.de." },
@@ -354,19 +371,25 @@ const DEFAULT_STATE = {
     { id: "hf-learn", name: "Hugging Face Learn", url: "https://huggingface.co/learn", category: "Career", cost: "Free", status: "not-started", notes: "Applied LLM / RAG depth." },
     { id: "sdp", name: "System Design Primer", url: "https://github.com/donnemartin/system-design-primer", category: "Career", cost: "Free", status: "not-started", notes: "Zalando recommends Alex Xu's book for its system-design round." },
     { id: "pramp", name: "Pramp (Exponent)", url: "https://www.pramp.com/", category: "Career", cost: "Free (5 credits/month)", status: "not-started", notes: "Mock interviews from Phase 4/5." },
-    { id: "arbeitnow", name: "Arbeitnow — English-speaking jobs in Germany", url: "https://www.arbeitnow.com/english-speaking-jobs", category: "Career", cost: "Free", status: "not-started", notes: "Saved searches from July 2027." },
+    { id: "arbeitnow", name: "Arbeitnow — English-speaking jobs in Germany", url: "https://www.arbeitnow.com/english-speaking-jobs", category: "Career", cost: "Free", status: "not-started", notes: "Saved searches from mid-2028, once the applications are in." },
     { id: "germantechjobs", name: "GermanTechJobs", url: "https://germantechjobs.de", category: "Career", cost: "Free", status: "not-started", notes: "" },
     { id: "visa-faq", name: "German Missions India — student visa FAQ", url: "https://india.diplo.de/in-en/service/2546328-2546328", category: "Logistics", cost: "Free", status: "not-started", notes: "Book VFS the week you're admitted." },
     { id: "daad-registering", name: "DAAD — registering in Germany (Anmeldung)", url: "https://www.daad.de/en/studying-in-germany/living-in-germany/registering/", category: "Logistics", cost: "Free", status: "not-started", notes: "Anmeldung within 2 weeks of moving in." },
     { id: "aps-dmat", name: "APS India — dMAT page (who needs it, timing)", url: "https://aps-india.de/dmat/", category: "Exams — dMAT", cost: "Free", status: "not-started", notes: "Exempts bachelor students who have not completed 7 semesters of a 4-year program; the APS certificate issues only after the dMAT certificate is checked. Contact: info@aps-india.de (g.a.s.t. only runs the test and sent a boilerplate reply on 6 Oct)." },
-    { id: "aps-leaflet", name: "APS India application leaflet for bachelor graduates (June 2026)", url: "https://aps-india.de/wp-content/uploads/2026/06/Leaflet_BA_Graduates_English_dMAT_June2026.pdf", category: "Applications", cost: "Free", status: "not-started", notes: "Checklist: marksheets of all semesters, degree or provisional certificate (<1 year old), language certificate. For the visa only approved certificates (IELTS, Goethe) count — NOT medium-of-instruction letters." }
+    { id: "aps-leaflet", name: "APS India application leaflet for bachelor graduates (June 2026)", url: "https://aps-india.de/wp-content/uploads/2026/06/Leaflet_BA_Graduates_English_dMAT_June2026.pdf", category: "Applications", cost: "Free", status: "not-started", notes: "Checklist: marksheets of all semesters, degree or provisional certificate (<1 year old), language certificate. For the visa only approved certificates (IELTS, Goethe) count — NOT medium-of-instruction letters." },
+    { id: "jntata", name: "JN Tata Endowment — loan scholarship for overseas study", url: "https://jntataendowment.org/", category: "Funding", cost: "Free to apply", status: "not-started", notes: "Apply Jan–Mar 2028 — no admission letter needed. 2026 cycle: forms 5 Jan–29 Mar, test late Apr, interviews May–Jun, result mid-Jul. ≥60% average, age ≤45, merit only." },
+    { id: "sekhsaria", name: "Narotam Sekhsaria Foundation — PG scholarship (interest-free loan)", url: "https://pg.nsfoundation.co.in/final-call/", category: "Funding", cost: "Free to apply", status: "not-started", notes: "2026 deadline was 23 Mar; age under 30 on 31 Jan; resident in India; 'top ranking institutions' — Germany is not named, so check eligibility first." },
+    { id: "kcmahindra", name: "K.C. Mahindra Education Trust — overseas study loan scholarship", url: "https://www.kcmet.org/what-we-do-scholarship-grants.aspx", category: "Funding", cost: "Free to apply", status: "not-started", notes: "2026 deadline 30 Apr, 6 pm. First-class degree; ₹5 L typical, up to ₹10 L for the top 3." },
+    { id: "sbi-edvantage", name: "SBI Global Ed-Vantage (education loan)", url: "https://sbi.bank.in/web/personal-banking/loans/education-loans/global-ed-vantage-scheme", category: "Funding", cost: "Rates from 9.15–9.65%", status: "not-started", notes: "With collateral 9.65% (girls −0.5%). Collateral-free only at 'select institutions'. Ask whether the sanction letter can name the blocked account." },
+    { id: "credila", name: "Credila — education loan for Germany", url: "https://www.credila.com/study-abroad/education-loan-for-germany", category: "Funding", cost: "From 9.95%", status: "not-started", notes: "Co-applicant generally required; fee about 1.25% + GST; up to 15 years." },
+    { id: "kit-cs", name: "KIT — MSc Computer Science (admission requirements)", url: "https://www.sle.kit.edu/english/vorstudium/master-computer-science.php", category: "Applications", cost: "Free", status: "not-started", notes: "Only if the July 2027 GRE diagnostic is a GO: GRE V≥151, Q≥164, AWA≥4.0; EUR 1,500 per semester." }
   ],
 
   /* -----------------------------------------------------------------
      PROJECTS
      ----------------------------------------------------------------- */
   projects: [
-    { id: "proj-dossier", name: "Germany application dossier (Winter 2027/28)", status: "in-progress", progress: 0,
+    { id: "proj-dossier", name: "Germany application dossier (Winter 2028/29)", status: "in-progress", progress: 0,
       description: "Everything the universities actually score: transcript credit mapping against each program's required areas, motivation letters, tabular CV, APS certificate, uni-assist VPDs (LORs only for DAAD/HPI). Credit match against each program's required areas is the first gate — this dossier, not the CGPA, is what decides admits.",
       milestones: [
         { title: "Bennett documents received: syllabi with contact hours, 168 = 240 ECTS letter, grading scale + pass mark, CGPA→%, medium-of-instruction letter", done: false, dueWeek: 3 },
@@ -396,15 +419,18 @@ const DEFAULT_STATE = {
      program page in November.
      ----------------------------------------------------------------- */
   applications: [
-    { id: "app-daad", company: "DAAD", role: "Study Scholarship — Master's (all disciplines)", dateApplied: "", deadline: "2026-10-15", status: "planned", link: "https://www2.daad.de/deutschland/stipendium/datenbank/en/21148-scholarship-database/?detail=50026200", notes: "OPTIONAL — skip by default. 15 Oct is the plan's working date, not confirmed: select India in the DAAD portal and apply only if the real deadline fits and you want to spend the week on it. Needs a CV (≤3 pages), a 1–3-page letter, 1 professor LOR, transcripts and English proof." },
-    { id: "app-tub", company: "TU Berlin", role: "MSc Computer Science", dateApplied: "", deadline: "2027-08-31", status: "planned", link: "https://www.tu.berlin/en/eecs/academics-teaching/study-offer/masters-programs/msc-computer-science-informatik/msc-cs-in-application-admission", notes: "CORE. Open admission; no GRE; credit match: 36 CP CS foundations (12 theory, 12 computer engineering, 12 methodological) + 18 CP maths + ≥30 CP more CS; IELTS 6.5; suitability form; APS + uni-assist VPD. Window ~1 Jun–31 Aug (2026 pattern). Your theory credit hangs on Algorithms (DAA) counting as theory." },
-    { id: "app-tud", company: "TU Darmstadt", role: "MSc Computer Science", dateApplied: "", deadline: "2027-07-15", status: "planned", link: "https://www.informatik.tu-darmstadt.de/studium_fb20/vor_dem_studium/bewerbung_1/bewerbung_2.en.jsp", notes: "CORE. Direct via TUCaN; paper documents must ARRIVE by 15 Jul (window 1 Jun–15 Jul). ≥60 CP core match; IELTS 7.0 / C1; a 90-minute on-campus exam in the first week of September unless GRE V155/Q165/AWA3.5 — plan the trip and visa timing." },
-    { id: "app-dortmund", company: "TU Dortmund", role: "MSc Data Science", dateApplied: "", deadline: "2027-05-15", status: "planned", link: "https://statistik.tu-dortmund.de/en/studies/degrees/data-science-msc/admission/", notes: "CORE, safe. Not admission-restricted; grade ≥2.7; ≥44 CP maths/CS/statistics (≥8 CP algorithms & data structures, ≥16 CP maths); any B2 English proof; no German needed. The pages give 15 May, 15 Jun (2026/27 extension) and 15 Jul — 15 May is the cautious date; verify. NRW tuition is free today (fees discussed, nothing found as law)." },
-    { id: "app-fub", company: "Freie Universität Berlin", role: "MSc Data Science", dateApplied: "", deadline: "2027-05-31", status: "planned", link: "https://www.fu-berlin.de/en/studium/studienangebot/master/data-science/index.html", notes: "CORE. English-taught, 4 semesters, free. ≥20 LP maths (≥5 linear algebra/calculus, ≥5 probability/statistics), ≥10 CS (≥5 algorithms, ≥5 a programming language). C1 English is waived for English-instruction degrees (get the Bennett letter) — APS and the visa still need IELTS. VPD via uni-assist." },
-    { id: "app-passau", company: "Uni Passau", role: "MSc AI Engineering", dateApplied: "", deadline: "2027-05-31", status: "planned", link: "https://www.uni-passau.de/en/msc-ai-eng", notes: "PRE-CHECK FIRST: it needs ≥35 ECTS maths and you have ~24 (~30 with Statistical ML). Email Passau whether statistics/ML/algorithms count as maths; skip if not. Otherwise: grade ≤2.7 or top 70%, IELTS 5.5, uni-assist 1 Apr–31 May, no tuition, A1 German by the end of year 1. Small town." },
-    { id: "app-goe", company: "Uni Göttingen", role: "MSc Applied Computer Science", dateApplied: "", deadline: "2027-04-15", status: "planned", link: "https://www.uni-goettingen.de/en/applied+computer+science+m.+sc./619499.html", notes: "BACKUP. C1 English (IELTS 6.5) or a ≥2-year degree taught only in English; a ~60-minute aptitude test for all international applicants; certificates must be ≤2 years old. Small city, modest job market." },
-    { id: "app-hpi", company: "Hasso Plattner Institute (Uni Potsdam)", role: "MSc Computer Science / Data Engineering", dateApplied: "", deadline: "2027-06-01", status: "planned", link: "https://www.hpi.de/en/studies/before-your-studies/application.html", notes: "STRETCH (admission-restricted). No tuition, GRE not required, IELTS 6.0, deadline ~1 Jun, scholarship deadline ~12 May — third-party info only; email studinfo@hpi.de with your credit list before applying." },
-    { id: "app-tuhh", company: "TUHH (Hamburg)", role: "MSc Data Science", dateApplied: "", deadline: "2027-03-01", status: "planned", link: "https://www.tuhh.de/tuhh/en/studying/before-studying/degree-courses/international-study-programs/data-science/admission-requirements", notes: "STRETCH — conditional. Window 1 Dec–1 Mar and an APS certificate is required, which may not exist by 1 Mar. 'Very good' grades (no number published), IELTS 6.5, MINTFIT test, GRE not considered. Ask your senior whether TUHH accepts proof that the APS application was submitted." }
+    { id: "app-daad", company: "DAAD", role: "Study Scholarship — Master's (all disciplines)", dateApplied: "", deadline: "", status: "skipped", link: "https://www2.daad.de/deutschland/stipendium/datenbank/en/21148-scholarship-database/", notes: "CLOSED TO YOU: India is not on the eligible-country list (checked 4 Nov 2026 in the DAAD database). EPOS needs 2 years of work experience and has no CS/AI/data course. Nothing to do." },
+    { id: "app-tud", company: "TU Darmstadt", role: "MSc Computer Science", dateApplied: "", deadline: "2028-07-15", status: "planned", link: "https://www.informatik.tu-darmstadt.de/studium_fb20/vor_dem_studium/bewerbung_1/bewerbung_2.en.jsp", notes: "CORE. Window expected 1 Jun–15 Jul 2028 (15 Jul is a Saturday: courier by ~3 Jul). Direct application, paper documents must ARRIVE. IELTS 7.0 / TOEFL 95 OR an official confirmation that English was the medium for the whole bachelor. ≥60 ECTS matching the core; otherwise a 90-minute on-campus exam in the first week of September (conflicts with the visa timeline) — a GRE V≥155/Q≥165/AWA≥3.5 exempts you. No tuition; semester fee ≈ EUR 403." },
+    { id: "app-dortmund", company: "TU Dortmund", role: "MSc Data Science", dateApplied: "", deadline: "2028-06-15", status: "planned", link: "https://statistik.tu-dortmund.de/en/prospective-students/application-enrollment/master-data-science/", notes: "CORE, safest (not admission-restricted: meet all four criteria and the place is guaranteed). Window expected 15 Mar–15 Jun 2028 via uni-assist. Needs ≥16 CP maths AND ≥8 CP statistics separately ('no exceptions') — your statistics is ~7.1 ECTS, so add one statistics course in semester 8. B2 English (an English-medium degree is accepted). Watch NRW tuition news." },
+    { id: "app-passau", company: "Uni Passau", role: "MSc AI Engineering", dateApplied: "", deadline: "2028-05-31", status: "planned", link: "https://www.uni-passau.de/en/msc-ai-eng", notes: "CORE after the pre-check. WS window expected 1 Apr (uni-assist) / 15 Apr (direct) – 31 May 2028. Needs ≥35 ECTS 'mathematics including theoretical CS' and ≥40 CS: you are borderline (maths ≈24 + theory ≈16 if Algorithms count). Email Passau your course list. B2 English unless English-medium; A1 German by the end of year 1; no tuition." },
+    { id: "app-goe", company: "Uni Göttingen", role: "MSc Applied Computer Science", dateApplied: "", deadline: "2028-04-14", status: "planned", link: "https://www.uni-goettingen.de/en/applied+computer+science+m.+sc./619499.html", notes: "BACKUP with the earliest deadline: 15 Apr is a Saturday, file by Fri 14 Apr. C1 English (IELTS 6.5 / TOEFL 95) or a ≥2-year English-only degree; ≥90 ECTS (60 CS); a 60-minute online aptitude test for all non-EU applicants plus an interview for the shortlist. No tuition (~EUR 500 semester contribution)." },
+    { id: "app-fub", company: "Freie Universität Berlin", role: "MSc Data Science", dateApplied: "", deadline: "2028-05-31", status: "planned", link: "https://www.fu-berlin.de/en/studium/studienangebot/master/data-science/index.html", notes: "REACH. 20 places, ranked out of 100: grade up to 60 (German 2.1–2.3 ≈ 34–38), coursework up to 20, and up to 20 for ≥450 hours of research-based data-science work — a research-style role in your work year could earn those points. WS only; deadline 31 May every year; VPD from uni-assist first. C1 English unless the degree was English-taught." },
+    { id: "app-tub", company: "TU Berlin", role: "MSc Computer Science", dateApplied: "", deadline: "2028-08-31", status: "planned", link: "https://www.tu.berlin/en/eecs/academics-teaching/study-offer/masters-programs/msc-computer-science-informatik/msc-cs-in-application-admission", notes: "CONDITIONAL. Open admission 1 Jun–31 Aug (identical in 2026 and 2027). The page says 'design and analysis of algorithms' is NOT theoretical CS: you have ~5–6 of the 12 CP, so apply only if semester-8 electives close the gap (under 5% of applicants meet the requirements). IELTS 6.5 needed (a medium-of-instruction letter is not accepted for India); VPD from uni-assist specifically for TU Berlin, valid 1 year. No tuition." },
+    { id: "app-hpi", company: "Hasso Plattner Institute (Uni Potsdam)", role: "MSc Computer Science / Data Engineering", dateApplied: "", deadline: "2028-06-01", status: "planned", link: "https://www.hpi.de/en/studies/before-your-studies/application.html", notes: "OPTIONAL REACH. ~85 places a year; ranking 51% grade, 15% GRE Quant (none = lowest score), 34% achievements. APS + VPD required by the deadline; C1 English; no tuition. Email studinfo@hpi.de first." },
+    { id: "app-kit", company: "KIT (Karlsruhe)", role: "MSc Computer Science (CS-INT, English)", dateApplied: "", deadline: "2028-06-15", status: "planned", link: "https://www.sle.kit.edu/english/vorstudium/master-computer-science.php", notes: "GATED STRETCH. Only if the free GRE diagnostic in July 2027 gives Quant ≥ ~163 and you sit a GRE by 31 Jan 2028 (needs V≥151, Q≥164, AWA≥4.0; V≥155/Q≥166 would also exempt you from the Darmstadt exam). EUR 1,500 per semester (Baden-Württemberg) = EUR 6,000–7,500 more than the free states. If the gate fails, drop KIT and add nothing else." },
+    { id: "app-jntata", company: "JN Tata Endowment", role: "Loan scholarship for overseas study", dateApplied: "", deadline: "2028-03-29", status: "planned", link: "https://jntataendowment.org/", notes: "APPLY JAN–MAR 2028 — before you hold an admission letter. 2026 cycle: forms 5 Jan–29 Mar, test late Apr, interviews May–Jun, result mid-Jul. Indian citizen, ≥60% average, age ≤45; merit only." },
+    { id: "app-sekhsaria", company: "Narotam Sekhsaria Foundation", role: "PG scholarship (interest-free loan)", dateApplied: "", deadline: "2028-03-23", status: "planned", link: "https://pg.nsfoundation.co.in/final-call/", notes: "2026 deadline was 23 Mar. Age under 30 on 31 Jan; resident in India; 'top ranking institutions' — Germany is not named, so check eligibility first." },
+    { id: "app-kcm", company: "K.C. Mahindra Education Trust", role: "Interest-free loan scholarship (overseas study)", dateApplied: "", deadline: "2028-04-30", status: "planned", link: "https://www.kcmet.org/what-we-do-scholarship-grants.aspx", notes: "2026 deadline 30 Apr, 6 pm. First-class degree; ₹5 L typical, up to ₹10 L for the top 3." }
   ],
   interviews: [],
   competitions: [
@@ -426,12 +452,12 @@ const DEFAULT_STATE = {
     { time: "05:30–07:30", block: "Gym", type: "fixed", note: "Non-negotiable, set by you — not up for redesign." },
     { time: "07:30–08:30", block: "Breakfast & bath", type: "fixed", note: "Non-negotiable. German audio (Coffee Break German, Easy German) fits here." },
     { time: "08:30–09:30", block: "Buffer / commute — light warm-up", type: "light", note: "German: 1 Nicos Weg episode + 10 min Anki. Nothing new or hard here, it's transition time." },
-    { time: "09:30–18:00", block: "WORK WINDOW → DAY BLOCK", type: "flexible", note: "Until 1 Dec: Deloitte — interruptible, ~2 real work hours scattered. Use 25-min Quick sessions for resumable tasks only: Anki (German), IELTS vocabulary and reading passages, application admin. From 2 Dec: free day block (application documents, German A1 sprint). From January: Bennett's final semester + dMAT Core micro-drills." },
+    { time: "09:30–18:00", block: "WORK WINDOW → DAY BLOCK", type: "flexible", note: "Until 1 Dec: Deloitte — interruptible, ~2 real work hours scattered. Use 25-min Quick sessions for resumable tasks only: Anki (German), listening items, GD/case recall. From 2 Dec: free day block (German + placement preparation). From January: Bennett's final semester, then work — German stays a daily habit." },
     { time: "18:00–18:45", block: "Decompress / dinner prep", type: "light" },
     { time: "18:45–19:30", block: "Dinner", type: "fixed" },
-    { time: "19:30–21:30", block: "DEEP WORK 1 — hardest task of the day", type: "deep", note: "Your best focus window. NPTEL exams (to 25 Oct) → credit audit + IELTS prep (Nov), IELTS sitting mid-Dec → dMAT drills + CS foundations (Dec–Feb) → motivation letters (Mar) → one application at a time (Apr–Jul) → German B1 exam prep (Jun–Aug)." },
+    { time: "19:30–21:30", block: "DEEP WORK 1 — hardest task of the day", type: "deep", note: "Your best focus window. NPTEL exams (to 25 Oct) → placement rounds + German A1 (Nov–Dec) → dMAT prep (Jan–Mar 2027) → IELTS prep (Aug–Oct 2027) → APS file + GRE gate (2027) → letters and applications (Jan–Jun 2028) → visa and departure (Jul–Sep 2028)." },
     { time: "21:30–21:45", block: "Break", type: "light" },
-    { time: "21:45–23:15", block: "DEEP WORK 2 — second-hardest", type: "deep", note: "application documents + German (Oct) → IELTS Writing/Speaking (Nov–Dec) → German A2 + letters (Dec–Jan) → dMAT reading sets (Jan–Mar) → German B1 (Apr–Jul) → Werkstudent prep (Jul–Sep)." },
+    { time: "21:45–23:15", block: "DEEP WORK 2 — second-hardest", type: "deep", note: "German A1 (Oct–Dec 2026) → German A2 (Jan–Jun 2027) → German B1 (Jul 2027–Jan 2028) → documents and letters (2027–28) → Werkstudent prep (2028)." },
     { time: "23:15–23:30", block: "Break", type: "light" },
     { time: "23:30–00:15", block: "LIGHT BLOCK — Anki / flashcards / plan tomorrow", type: "light", note: "Was 'Quant Lab'. Low-load only, never new theory. This is the FIRST block to cut: dropping it moves sleep to 23:30 (6h). At minimum, cut it in the 7 days before IELTS, dMAT and B1 (and NPTEL exams)." },
     { time: "00:15–00:30", block: "Quick review + plan tomorrow", type: "light" },
@@ -449,19 +475,21 @@ const DEFAULT_STATE = {
      ----------------------------------------------------------------- */
   milestones: [
     { id: "g0", title: "G0 — Lock-in (14 Oct 2026)", dueDay: 14, status: "pending",
-      criteria: "Exam plan locked: dMAT + IELTS only (no GATE, GRE parked until 15 Jan). The APS question sent (quiz run, email to info@aps-india.de). Bennett documents requested (syllabi with contact hours, 168 = 240 ECTS letter, grading scale + pass mark, CGPA→%, medium-of-instruction letter, transcript). Passau maths pre-check sent. DAAD decided (skip by default). IELTS date chosen. FAIL ACTION: chase everything on 21 Oct; the NPTEL GenAI exam on 16 Oct takes priority over all of it." },
-    { id: "g1", title: "G1 — Credits, IELTS & A1 (1 Dec 2026)", dueDay: 62, status: "pending",
-      criteria: "IELTS prep under way (diagnostic done, one full mock by mid-November) and the mid-December sitting booked. Credit-audit table done for TU Berlin, FU Berlin, Dortmund and Darmstadt (and Passau if it passed the pre-check) with syllabi attached. APS answer received and the checklist for a 7-of-8-semester student known. German: Nicos Weg A1 units 1–12, Anki on ≥80% of days. Every program page re-verified (15 Nov). FAIL ACTION: if IELTS prep has not started, sit in January instead — the certificate is only needed when you file APS (Feb–Mar); drop any program whose credit minimum you fail; if APS needs the completed degree, switch the plan to the July–August deadlines or Summer 2028." },
-    { id: "g2", title: "G2 — Documents & A2 (15 Jan 2027)", dueDay: 107, status: "pending",
-      criteria: "IELTS sat in mid-December (target ≥7.0 overall, no band under 6.5), or the retake booked for late January. A1 finished (certificate test); A2 course started 9 or 11 Jan. Semester 7 results in and marksheets 1–7 ready for APS. dMAT registered if g.a.s.t. has opened a date. Motivation-letter drafts for the shortlist (own words, reviewed by one human). GRE decision made (default: no). FAIL ACTION: no dMAT date by 15 Jan → keep the July–August deadlines and Summer 2028 as the fallback; add GRE only if you consciously want KIT/Mannheim." },
-    { id: "g3", title: "G3 — dMAT, APS & letters (31 Mar 2027)", dueDay: 182, status: "pending",
-      criteria: "dMAT sat (or its date fixed) and the certificate forwarded to APS. APS certificate issued, or APS's written status known. Final list frozen at 4–6 programs. Letters reviewed by two humans; uni-assist VPDs filed where needed (≥8 weeks before the deadline). FAIL ACTION: no APS by ~mid-April → the May deadlines (Dortmund, Passau, FU Berlin) come off; TU Darmstadt (15 Jul) and TU Berlin (31 Aug) carry the cycle; otherwise Summer 2028." },
-    { id: "g4", title: "G4 — Applications in (15 Jul 2027)", dueDay: 288, status: "pending",
-      criteria: "All planned applications submitted (TU Darmstadt documents arrived by 15 Jul; TU Berlin by 31 Aug at the latest). At least 1 admit, OR ≥3 decisions still pending. Blocked-account money available (€11,904 in 2026 — check the 2027 figure). B1 course running, B1 dates booked. FAIL ACTION: submit TU Berlin immediately if you have not; prepare the Summer 2028 contingency; JN Tata / K.C. Mahindra if funds fall short." },
-    { id: "g5", title: "G5 — Departure-ready (31 Aug 2027)", dueDay: 335, status: "pending",
-      criteria: "Visa granted. Housing: Studierendenwerk application filed or a scam-checked temporary contract. Anmeldung appointment booked for within 2 weeks of arrival. B1 modules sat (or a retake booked). TU Darmstadt exam attended or exempt, with travel and visa timing settled. Werkstudent CV + saved searches live. FAIL ACTION: ask the university about deferring the start — don't fly on hope; book a 4-week short-stay room." },
-    { id: "g6", title: "FINAL — On campus (20 Sep 2027)", dueDay: 355, status: "pending",
-      criteria: "Landed, enrolled, Anmeldung done, bank account + health insurance active, B1 certificate (or retake date). Honest retrospective: what's verifiably true now vs. 1 Oct 2026. Then: Deutschlandstipendium in semester 1 and the first Werkstudent applications." }
+      criteria: "Exam plan locked, the APS question sent, Bennett documents requested. (Superseded on 4 Nov 2026: the intake moved to Sept 2028, so IELTS, APS and the dMAT are now 2027 tasks.)" },
+    { id: "g1", title: "G1 — A1 booked & credits plan (1 Dec 2026)", dueDay: 62, status: "pending",
+      criteria: "Goethe A1 exam booked for 8/9 Dec and rehearsed with the mocks. Semester-8 electives chosen to patch theory CS (~6 CP), statistics (3–4 CP) and numerics. Bennett documents requested (syllabi with contact hours, 168 = 240 ECTS letter, grading scale, medium-of-instruction letter, degree-certificate dates). Passau question sent. Deloitte certificate/reference requested. FAIL ACTION: if the electives are already fixed, ask Bennett in writing for a credit note and plan the Darmstadt exam or a GRE exemption instead of TU Berlin." },
+    { id: "g2", title: "G2 — Final semester, A2 & documents (31 May 2027)", dueDay: 243, status: "pending",
+      criteria: "A1 passed (or a retake booked); A2 course running; semester 7–8 results in; dMAT sat on 13 Mar or the next sitting booked; graduation documents requested; job terms (notice period, bond, start date) written down. FAIL ACTION: no dMAT date by September — check d-mat.de monthly; the backstop is a certificate in hand by 15 Jan 2028." },
+    { id: "g3", title: "G3 — IELTS, dMAT & APS file (31 Oct 2027)", dueDay: 396, status: "pending",
+      criteria: "IELTS sat (7.0, no band under 6.5) or the retake booked for November; dMAT certificate in hand; APS file complete with the final degree documents; GRE gate decided in July; B1 course running. FAIL ACTION: IELTS short → One Skill Retake in November; APS file incomplete by 15 Jan → keep the late-deadline programs and plan Summer 2029 for the rest." },
+    { id: "g4", title: "G4 — APS filed, B1 & shortlist (31 Jan 2028)", dueDay: 488, status: "pending",
+      criteria: "APS filed (certificate expected Feb–Mar); B1 modules sat or booked before 30 Apr; GRE sat if the gate was GO; final list of 5–6 programs with deadlines in the tracker; letters drafted and reviewed by two humans; scholarship and loan plan written down. FAIL ACTION: no APS filed by 15 Jan → apply only to Darmstadt and TU Berlin windows and plan Summer 2029." },
+    { id: "g5", title: "G5 — Applications in (15 Jul 2028)", dueDay: 654, status: "pending",
+      criteria: "All planned applications submitted (the Darmstadt papers ARRIVED by 15 Jul); JN Tata, Sekhsaria and K.C. Mahindra applied; a loan quote in hand; blocked-account money ready (about EUR 13,300); notice given at work. FAIL ACTION: submit TU Berlin immediately; prepare Summer 2029." },
+    { id: "g6", title: "G6 — Visa & departure-ready (31 Aug 2028)", dueDay: 701, status: "pending",
+      criteria: "Admission accepted; visa filed or granted; health insurance; housing (Studierendenwerk or a scam-checked contract); Anmeldung appointment booked; flights; B1 certificate (or a retake booked). FAIL ACTION: no offer by August → Summer 2029 with the same documents." },
+    { id: "g7", title: "FINAL — On campus (20 Sep 2028)", dueDay: 721, status: "pending",
+      criteria: "Landed, enrolled, Anmeldung done, bank account + health insurance active, B1 certificate (or a retake date). Honest retrospective: what is verifiably true now vs. 1 Oct 2026. Then: Deutschlandstipendium in semester 1 and the first Werkstudent applications." }
   ],
 
   /* -----------------------------------------------------------------

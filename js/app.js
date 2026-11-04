@@ -50,8 +50,15 @@ let STATE = null;
 // TOEFL removed from the plan. Task/slot counts are unchanged except one task
 // appended to a Phase 2 week, so every existing tick keeps its position; only
 // text is replaced, and the TOEFL practice resource is dropped if untouched.
-const CONTENT_VERSION = 7;
-const TOTAL_PLAN_DAYS = 355; // Day 1 = 2026-10-01, Day 355 = 2027-09-20 (arrival)
+//
+// v8 (2026-11-04): the intake moves from Winter 2027/28 to Sept 2028 (Winter
+// 2028/29). The plan grows from 355 to 721 days (Day 721 = 2028-09-20). Phases 0-1
+// keep their ticks (positions 0-* and 1-*); Phases 2-6 are new, so older ticks are
+// archived in STATE.archive.preV8, not deleted. APS/IELTS/dMAT move to 2027, TU Berlin
+// becomes conditional, TUHH leaves, KIT is a GRE-gated stretch, DAAD is marked closed
+// to India, and three loan scholarships are added to the tracker.
+const CONTENT_VERSION = 8;
+const TOTAL_PLAN_DAYS = 721; // Day 1 = 2026-10-01, Day 721 = 2028-09-20 (arrival)
 
 function loadState() {
   try {
@@ -121,6 +128,9 @@ function migrateContent(saved) {
 
   // v7-only, one-time: realistic IELTS timing, no TOEFL.
   if (savedVersion < 7) migrateToRealisticIelts(saved);
+
+  // v8-only, one-time: the Sept 2028 re-plan.
+  if (savedVersion < 8) migrateToSept2028(saved, fresh);
 
   saved.meta = saved.meta || {};
   saved.meta.contentVersion = CONTENT_VERSION;
@@ -310,6 +320,61 @@ function migrateToLeanPlan(saved, fresh) {
   }
 }
 
+// v8 text patches — user-editable fields only change where the seeded phrase is still verbatim.
+const V8_TEXT_PATCHES = {
+  skills: {
+    german: [["True zero baseline on 1 Oct 2026. ~350–450 hours to B1 → 8–10 h/week average.", "True zero baseline on 1 Oct 2026. A1 exam 8/9 Dec 2026, A2 course Jan–Jun 2027, B1 course Jul–Nov 2027, B1 exam Dec 2027–Jan 2028. ~350–450 hours to B1 → about 6–8 h/week on average over 14 months."]],
+    english_test: [["PROVISIONAL until your first full mock (31 Oct).", "Sit ONE computer-delivered test between 1 Aug and 31 Oct 2027 (the result must be under a year old at the visa; November is the retake slot) — a free practice test before then is only a diagnostic."]],
+    dmat: [["Eligibility: APS exempts bachelor students who have not completed 7 semesters of a 4-year program — you complete semester 7 in Dec 2026; confirm with APS.", "Eligibility confirmed 4 Nov 2026: APS requires the dMAT for all B.Tech/B.Eng degrees. Sittings published: 16 Jan and 13 Mar 2027 (EUR 150, valid indefinitely, unlimited retakes); later 2027 dates are not announced yet — backstop: certificate in hand by 15 Jan 2028."]]
+  },
+  courses: {
+    powerprep: [["OPTIONAL: GRE is parked until the 15 Jan decision. If you add it", "OPTIONAL: only for the KIT gate (free diagnostic in July 2027). If you add it"]],
+    gregmat: [["OPTIONAL (GRE parked until 15 Jan).", "OPTIONAL (only if the July 2027 KIT gate is a GO)."]]
+  }
+};
+// The v7 seed values of the applications that stay in the tracker (deadline + notes), so a date or note
+// you edited yourself is never overwritten — only values that still equal the old seed are refreshed.
+const V7_APP_SEED = {"app-daad":{"deadline":"2026-10-15","notes":"OPTIONAL — skip by default. 15 Oct is the plan's working date, not confirmed: select India in the DAAD portal and apply only if the real deadline fits and you want to spend the week on it. Needs a CV (≤3 pages), a 1–3-page letter, 1 professor LOR, transcripts and English proof."},"app-tub":{"deadline":"2027-08-31","notes":"CORE. Open admission; no GRE; credit match: 36 CP CS foundations (12 theory, 12 computer engineering, 12 methodological) + 18 CP maths + ≥30 CP more CS; IELTS 6.5; suitability form; APS + uni-assist VPD. Window ~1 Jun–31 Aug (2026 pattern). Your theory credit hangs on Algorithms (DAA) counting as theory."},"app-tud":{"deadline":"2027-07-15","notes":"CORE. Direct via TUCaN; paper documents must ARRIVE by 15 Jul (window 1 Jun–15 Jul). ≥60 CP core match; IELTS 7.0 / C1; a 90-minute on-campus exam in the first week of September unless GRE V155/Q165/AWA3.5 — plan the trip and visa timing."},"app-dortmund":{"deadline":"2027-05-15","notes":"CORE, safe. Not admission-restricted; grade ≥2.7; ≥44 CP maths/CS/statistics (≥8 CP algorithms & data structures, ≥16 CP maths); any B2 English proof; no German needed. The pages give 15 May, 15 Jun (2026/27 extension) and 15 Jul — 15 May is the cautious date; verify. NRW tuition is free today (fees discussed, nothing found as law)."},"app-fub":{"deadline":"2027-05-31","notes":"CORE. English-taught, 4 semesters, free. ≥20 LP maths (≥5 linear algebra/calculus, ≥5 probability/statistics), ≥10 CS (≥5 algorithms, ≥5 a programming language). C1 English is waived for English-instruction degrees (get the Bennett letter) — APS and the visa still need IELTS. VPD via uni-assist."},"app-passau":{"deadline":"2027-05-31","notes":"PRE-CHECK FIRST: it needs ≥35 ECTS maths and you have ~24 (~30 with Statistical ML). Email Passau whether statistics/ML/algorithms count as maths; skip if not. Otherwise: grade ≤2.7 or top 70%, IELTS 5.5, uni-assist 1 Apr–31 May, no tuition, A1 German by the end of year 1. Small town."},"app-goe":{"deadline":"2027-04-15","notes":"BACKUP. C1 English (IELTS 6.5) or a ≥2-year degree taught only in English; a ~60-minute aptitude test for all international applicants; certificates must be ≤2 years old. Small city, modest job market."},"app-hpi":{"deadline":"2027-06-01","notes":"STRETCH (admission-restricted). No tuition, GRE not required, IELTS 6.0, deadline ~1 Jun, scholarship deadline ~12 May — third-party info only; email studinfo@hpi.de with your credit list before applying."},"app-tuhh":{"deadline":"2027-03-01","notes":"STRETCH — conditional. Window 1 Dec–1 Mar and an APS certificate is required, which may not exist by 1 Mar. 'Very good' grades (no number published), IELTS 6.5, MINTFIT test, GRE not considered. Ask your senior whether TUHH accepts proof that the APS application was submitted."}};
+const V8_OLD_ITEM_IDS = ["aps-ask", "passau-check", "lor", "bennett-docs", "aps-docs", "audit", "internship", "reverify", "ielts-prep", "ielts-book", "ielts-sit", "a1-done", "a2-start", "sem7-marks", "gre-decision", "dmat-sit", "aps-cert", "vpd", "grad-docs", "b1-book", "blocked", "b1-done", "tud-exam", "arrival"];
+
+function migrateToSept2028(saved, fresh) {
+  saved.archive = saved.archive || {};
+  const prev = saved.archive.preV8 = saved.archive.preV8 || {};
+  prev.archivedOn = todayISO();
+
+  // Roadmap ticks: Phases 0-1 keep their positions; Phases 2-6 are new, so older ticks are archived.
+  prev.roadmapDone = saved.roadmapDone || {};
+  saved.roadmapDone = Object.fromEntries(Object.entries(prev.roadmapDone).filter(([k]) => k.startsWith("0-") || k.startsWith("1-")));
+
+  // Deadline tracker: the old items were re-dated or re-worded, so their done-flags are archived too.
+  if (saved.deadlines && saved.deadlines.done) {
+    prev.deadlinesDone = saved.deadlines.done;
+    saved.deadlines.done = Object.fromEntries(Object.entries(saved.deadlines.done).filter(([k]) => !V8_OLD_ITEM_IDS.includes(k)));
+  }
+
+  applyTextPatches(saved, V8_TEXT_PATCHES);
+
+  // Applications: refresh only untouched seeds; DAAD closes; TUHH leaves if untouched; new rows are added.
+  saved.applications = saved.applications || [];
+  saved.applications.forEach(a => {
+    const o = V7_APP_SEED[a.id], fa = fresh.applications.find(x => x.id === a.id);
+    if (!o || !fa) return;
+    if (a.deadline === o.deadline) a.deadline = fa.deadline;
+    if (a.notes === o.notes) a.notes = fa.notes;
+    if (a.id === "app-daad" && a.status === "planned") a.status = fa.status;
+  });
+  const untouched = a => a.status === "planned" && !a.dateApplied;
+  prev.droppedApplications = saved.applications.filter(a => a.id === "app-tuhh" && untouched(a));
+  saved.applications = saved.applications.filter(a => !(a.id === "app-tuhh" && untouched(a)));
+  fresh.applications.forEach(fa => { if (!saved.applications.find(a => a.id === fa.id)) saved.applications.push(fa); });
+
+  // Resource library + project names that still carry the old wording.
+  const faq = (saved.courses || []).find(c => c.id === "dmat-faq");
+  if (faq && faq.name === "dMAT India FAQ (check weekly for the Q1 2027 date)") faq.name = "dMAT India FAQ (sittings 16 Jan and 13 Mar 2027; check d-mat.de each quarter)";
+  const dossier = (saved.projects || []).find(p => p.id === "proj-dossier");
+  if (dossier && dossier.name === "Germany application dossier (Winter 2027/28)") dossier.name = "Germany application dossier (Winter 2028/29)";
+}
+
 function saveState() {
   STATE.meta.lastUpdated = todayISO();
   checkLevelUp();
@@ -428,7 +493,7 @@ const VIEW_TITLES = {
   dashboard: ["Dashboard", "Your career operating system, at a glance"],
   deadlines: ["Deadlines", "Every date that can cost you an admission — hard cutoffs, critical path, re-checks"],
   mastersheet: ["Master Sheet", "Everything on one page — weeks, milestones, and the skill matrix"],
-  roadmap: ["Roadmap", "6 phases to arrival (Sept 2027) — gate by gate"],
+  roadmap: ["Roadmap", "7 phases to arrival (Sept 2028) — gate by gate"],
   timetable: ["Timetable & Calendar", "The daily template + a study-day log"],
   skills: ["Skill Trackers", "Exams · German · CS foundations · Career — evidence-based, 0-6 scale"],
   progress: ["Progress & Charts", "Skill growth, study hours, pace to arrival"],
@@ -569,7 +634,7 @@ function renderStakesBanner() {
   el.innerHTML = `
     <i class="fa-solid ${onTrack ? "fa-fire" : "fa-triangle-exclamation"} sb-icon"></i>
     <div>
-      <b>TARGET: ${escapeHtml(primaryHeadline)}</b> — on campus by Oct 2027.
+      <b>TARGET: ${escapeHtml(primaryHeadline)}</b> — on campus by Oct 2028.
       <span class="sb-sub">&nbsp;Day ${day}/${TOTAL_PLAN_DAYS} ${daysToGate != null ? `· ${daysToGate <= 0 ? "GATE DUE NOW" : daysToGate + " days to " + nextGate.title} ` : ""}${dlBannerText() ? `· <b>${dlBannerText()}</b> ` : ""}· weakest right now: ${escapeHtml(weakest.name)} (${weakest.level}/6, needs ${weakest.target}/6)${onTrack ? " · this week's tasks: done" : ""}</span>
     </div>
   `;
@@ -1481,7 +1546,7 @@ function renderSettings() {
       <div class="card" style="grid-column: span 2;">
         <div class="card-title-row"><h3><i class="fa-solid fa-circle-info"></i>&nbsp; About this plan</h3></div>
         <p style="font-size:13px;">Plan start date: <b>${fmtDate(STATE.meta.startDate)}</b> · Last updated: <b>${fmtDate(STATE.meta.lastUpdated)}</b></p>
-        <p style="font-size:12.5px;">Built from a full Phase 1-5 career strategy engagement: 2026 market research, a 10-domain forced-problem-solving diagnostic (not self-report), evidence-based path selection, a skill-gap analysis, and this ${TOTAL_PLAN_DAYS}-day plan (rebuilt 2026-10-01 around a single lane — a CS/AI master's in Germany for Winter 2027/28 — after a full research cycle on universities, scholarships, tests and the German job market; the earlier quant plan is archived in your backup data, not deleted). Edit skill levels honestly as you re-test — the whole point of this tool is that it reflects demonstrated ability, not how you feel about your progress.</p>
+        <p style="font-size:12.5px;">Built from a full Phase 1-5 career strategy engagement: 2026 market research, a 10-domain forced-problem-solving diagnostic (not self-report), evidence-based path selection, a skill-gap analysis, and this ${TOTAL_PLAN_DAYS}-day plan (rebuilt 2026-10-01 around a single lane — a CS/AI master's in Germany, re-planned on 4 Nov 2026 for Winter 2028/29 — after a full research cycle on universities, scholarships, tests and the German job market; the earlier quant plan is archived in your backup data, not deleted). Edit skill levels honestly as you re-test — the whole point of this tool is that it reflects demonstrated ability, not how you feel about your progress.</p>
       </div>
     </div>
   `;
