@@ -14,7 +14,7 @@ A daily checklist for learning AI. No timetable: each day takes the next unfinis
 | `js/app.js` | The pages |
 | `api/sync.js` | The small server function that keeps two devices matched |
 
-There is nothing to install or build. When you change a file, raise `?v=9` in `index.html` so phones pick it up.
+There is nothing to install or build. When you change a file, raise `?v=10` in `index.html` so phones pick it up.
 
 A finished step is remembered by its title. Add new steps freely, but don't rename finished ones.
 
