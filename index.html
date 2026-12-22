@@ -1,203 +1,39 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="light">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Career OS — Personal Dashboard</title>
-<meta name="description" content="Career operating system: skills, roadmap, projects, applications, and reviews in one place." />
-
-<!-- Font Awesome (icons) -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-<!-- Chart.js (charts) -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-
-<link rel="stylesheet" href="css/styles.css?v=9" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arzoo OS</title>
+<meta name="description" content="A daily checklist for learning AI.">
+<meta name="theme-color" content="#4427d6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
-
-<div class="app-shell">
-
-  <div class="sidebar-scrim" id="sidebarScrim"></div>
-
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-brand">
-      <i class="fa-solid fa-chart-line"></i>
-      <span>Career OS</span>
-    </div>
-
-    <nav id="navList">
-      <div class="nav-group-label">Overview</div>
-      <button class="nav-item" data-view="dashboard"><i class="fa-solid fa-gauge-high"></i>Dashboard</button>
-      <button class="nav-item" data-view="deadlines"><i class="fa-solid fa-calendar-xmark"></i>Deadlines</button>
-      <button class="nav-item" data-view="mastersheet"><i class="fa-solid fa-table-list"></i>Master Sheet</button>
-      <button class="nav-item" data-view="roadmap"><i class="fa-solid fa-route"></i>Roadmap</button>
-      <button class="nav-item" data-view="timetable"><i class="fa-solid fa-calendar-days"></i>Timetable &amp; Calendar</button>
-
-      <div class="nav-group-label">Skills &amp; Growth</div>
-      <button class="nav-item" data-view="skills"><i class="fa-solid fa-brain"></i>Skill Trackers</button>
-      <button class="nav-item" data-view="progress"><i class="fa-solid fa-chart-column"></i>Progress &amp; Charts</button>
-
-      <div class="nav-group-label">Work</div>
-      <button class="nav-item" data-view="projects"><i class="fa-solid fa-diagram-project"></i>Projects</button>
-      <button class="nav-item" data-view="courses"><i class="fa-solid fa-book"></i>Courses &amp; Resources</button>
-
-      <div class="nav-group-label">Opportunities</div>
-      <button class="nav-item" data-view="applications"><i class="fa-solid fa-paper-plane"></i>Applications</button>
-      <button class="nav-item" data-view="interviews"><i class="fa-solid fa-comments"></i>Interviews</button>
-      <button class="nav-item" data-view="competitions"><i class="fa-solid fa-trophy"></i>Competitions</button>
-
-      <div class="nav-group-label">Tracking</div>
-      <button class="nav-item" data-view="studylog"><i class="fa-solid fa-stopwatch"></i>Study &amp; Exercise Log</button>
-      <button class="nav-item" data-view="milestones"><i class="fa-solid fa-flag-checkered"></i>Milestones</button>
-      <button class="nav-item" data-view="reviews"><i class="fa-solid fa-arrows-rotate"></i>Weekly / Monthly Review</button>
-
-      <div class="nav-group-label">NPTEL Exams</div>
-      <button class="nav-item" data-view="nptel"><i class="fa-solid fa-graduation-cap"></i>NPTEL Exam Tracker</button>
-
-      <div class="nav-group-label">Personal</div>
-      <button class="nav-item" data-view="notes"><i class="fa-solid fa-note-sticky"></i>Notes</button>
-      <button class="nav-item" data-view="resume"><i class="fa-solid fa-id-card"></i>Resume &amp; Portfolio</button>
-      <button class="nav-item" data-view="achievements"><i class="fa-solid fa-medal"></i>Achievements</button>
-
-      <div class="nav-group-label">System</div>
-      <button class="nav-item" data-view="settings"><i class="fa-solid fa-gear"></i>Settings &amp; Backup</button>
-
-      <div class="nav-group-label">Sprint Planner</div>
-      <button class="nav-item" data-view="planner"><i class="fa-solid fa-calendar-check"></i>Day-by-Day Plan</button>
-    </nav>
-  </aside>
-
-  <main class="main">
-    <div class="topbar">
-      <div class="flex gap-10">
-        <button class="btn mobile-toggle" id="mobileToggle"><i class="fa-solid fa-bars"></i></button>
-        <div>
-          <h1 id="viewTitle">Dashboard</h1>
-          <div class="sub" id="viewSub">Loading…</div>
-        </div>
-      </div>
-      <button class="btn" id="themeToggle"><i class="fa-solid fa-circle-half-stroke"></i> Theme</button>
-    </div>
-
-    <div class="stakes-banner" id="stakesBanner"></div>
-
-    <!-- ===================== DASHBOARD ===================== -->
-    <section class="view" id="view-dashboard"></section>
-
-    <!-- ===================== DEADLINES ===================== -->
-    <section class="view" id="view-deadlines"></section>
-
-    <!-- ===================== 90-DAY MASTER SHEET ===================== -->
-    <section class="view" id="view-mastersheet"></section>
-
-    <!-- ===================== ROADMAP ===================== -->
-    <section class="view" id="view-roadmap"></section>
-
-    <!-- ===================== TIMETABLE & CALENDAR ===================== -->
-    <section class="view" id="view-timetable"></section>
-
-    <!-- ===================== SKILLS ===================== -->
-    <section class="view" id="view-skills"></section>
-
-    <!-- ===================== PROGRESS & CHARTS ===================== -->
-    <section class="view" id="view-progress"></section>
-
-    <!-- ===================== PROJECTS ===================== -->
-    <section class="view" id="view-projects"></section>
-
-    <!-- ===================== COURSES ===================== -->
-    <section class="view" id="view-courses"></section>
-
-    <!-- ===================== APPLICATIONS ===================== -->
-    <section class="view" id="view-applications"></section>
-
-    <!-- ===================== INTERVIEWS ===================== -->
-    <section class="view" id="view-interviews"></section>
-
-    <!-- ===================== COMPETITIONS ===================== -->
-    <section class="view" id="view-competitions"></section>
-
-    <!-- ===================== STUDY LOG ===================== -->
-    <section class="view" id="view-studylog"></section>
-
-    <!-- ===================== NPTEL EXAM TRACKER ===================== -->
-    <section class="view" id="view-nptel"></section>
-
-    <!-- ===================== SPRINT PLANNER (embedded) ===================== -->
-    <section class="view" id="view-planner"></section>
-
-    <!-- ===================== MILESTONES ===================== -->
-    <section class="view" id="view-milestones"></section>
-
-    <!-- ===================== REVIEWS ===================== -->
-    <section class="view" id="view-reviews"></section>
-
-    <!-- ===================== NOTES ===================== -->
-    <section class="view" id="view-notes"></section>
-
-    <!-- ===================== RESUME ===================== -->
-    <section class="view" id="view-resume"></section>
-
-    <!-- ===================== ACHIEVEMENTS ===================== -->
-    <section class="view" id="view-achievements"></section>
-
-    <!-- ===================== SETTINGS ===================== -->
-    <section class="view" id="view-settings"></section>
-
-  </main>
-</div>
-
-<!-- Generic modal used by all "add / edit" forms -->
-<div class="modal-backdrop hidden" id="modalBackdrop">
-  <div class="modal" id="modalContent"></div>
-</div>
-
-<div id="toast"></div>
-
-<!-- Floating focus timer (Pomodoro-style) -->
-<div id="focusTimer">
-  <button class="ft-close" id="ftClose" style="display:none;" onclick="collapseTimer(event)"><i class="fa-solid fa-xmark"></i></button>
-  <div class="ft-collapsed-row" onclick="toggleTimerExpanded()" style="display:flex; align-items:center; gap:10px;">
-    <div class="ft-ring" id="ftRing"></div>
-    <div>
-      <div class="ft-time" id="ftTimeCollapsed">25:00</div>
-      <div class="ft-label" id="ftLabelCollapsed">Focus timer</div>
-    </div>
-  </div>
-  <div class="ft-expanded-body">
-    <div class="ft-modes">
-      <button id="ftDurQuick" class="active" onclick="setTimerDuration('quick')">Quick 25</button>
-      <button id="ftDurDeep" onclick="setTimerDuration('deep')">Deep 50</button>
-      <button id="ftDurBreak" onclick="setTimerDuration('break')">Break</button>
-    </div>
-    <div class="field" id="ftCategoryField" style="margin-bottom:6px;">
-      <label style="font-size:10.5px;">Logging this session as</label>
-      <select id="ftCategory" onchange="onCategoryChange()" style="font-size:12.5px; padding:5px 8px;">
-        <option value="exams">Exams (GRE/IELTS/dMAT)</option>
-        <option value="german">German</option>
-        <option value="cs">CS foundations</option>
-        <option value="apps">Applications</option>
-        <option value="dsa">DSA</option>
-        <option value="ai">AI / Projects work</option>
-        <option value="interviewPrep">Interview prep</option>
-      </select>
-    </div>
-    <div class="muted" id="ftHint" style="font-size:11px; margin-bottom:8px; min-height:14px;"></div>
-    <div class="ft-big-time" id="ftBigTime">25:00</div>
-    <div class="ft-controls">
-      <button class="btn btn-sm btn-primary" id="ftStartPause" onclick="startPauseTimer(event)">Start</button>
-      <button class="btn btn-sm" onclick="resetTimer(event)">Reset</button>
-    </div>
-    <div class="ft-sessions" id="ftSessions">0 focus sessions today</div>
-  </div>
-</div>
-
-<script src="js/data.js?v=13"></script>
-<script src="js/trackers.js?v=12"></script>
-<script src="js/nptel.js?v=2"></script>
-<script src="js/planner.js?v=2"></script>
-<script src="js/deadlines.js?v=5"></script>
-<script src="js/charts.js?v=12"></script>
-<script src="js/app.js?v=14"></script>
+<a class="skip" href="#main">Skip to the page</a>
+<nav class="nav" aria-label="Main">
+  <div class="brand">Arzoo OS</div>
+  <button data-nav="today"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg><span>Today</span></button>
+  <button data-nav="skills"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg><span>AI Skills</span></button>
+  <button data-nav="gre"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/></svg><span>GRE</span></button>
+  <button data-nav="projects"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>Projects</span></button>
+  <button data-nav="masters"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5L2 9zM6 11v5c3 3 9 3 12 0v-5"/></svg><span>Master's</span></button>
+  <button data-nav="progress"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span>Progress</span></button>
+</nav>
+<button class="gear" data-nav="settings" aria-label="Settings and sync"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/></svg><i id="sync" class="syncdot"></i></button>
+<main id="main" tabindex="-1"></main>
+<div id="dock" class="dock" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<noscript>Arzoo OS needs JavaScript turned on.</noscript>
+<script src="js/data.js?v=9"></script>
+<script src="js/topics.js?v=9"></script>
+<script src="js/store.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>

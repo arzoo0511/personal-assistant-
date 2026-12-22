@@ -1,1584 +1,407 @@
-/* =========================================================================
-   app.js — core: state load/save, routing, dashboard/roadmap/timetable/
-   milestones/notes/resume/achievements/settings views, modal + toast utils.
-   Tracker-heavy views (skills, projects, courses, applications, interviews,
-   competitions, studylog, reviews) live in trackers.js. Chart rendering
-   lives in charts.js. All three share the single global STATE object.
-   ========================================================================= */
+/* Arzoo OS */
+"use strict";
+Store.load();
 
-const STORAGE_KEY = "careerOS_state_v1";
-let STATE = null;
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const link = u => /^https?:\/\//i.test(u || "") ? esc(u) : "";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const today = () => iso(new Date(Date.now() - 4 * 3600e3)); // late nights count: a day ends at 4 am
+const shift = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+const nice = (s, o) => parse(s).toLocaleDateString("en-GB", o || { weekday: "long", day: "numeric", month: "long" });
+const monday = s => shift(s, -((parse(s).getDay() + 6) % 7));
+const hrs = m => { const h = m / 60; return h >= 10 ? String(Math.round(h)) : String(Math.round(h * 10) / 10); };
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const startDate = () => (Store.get("set:start") || {}).date || START;
 
-/* ---------------------------- State I/O ---------------------------- */
-
-// Bump this any time authored/reference content changes (roadmap, courses,
-// timetable, strategy, milestone text). loadState() uses it to patch an
-// existing save forward without touching the user's own tracked progress
-// (roadmapDone, dailyPlanDone, skills, studyLog, applications, etc.) — a
-// content update from me should never require the user to notice or reset.
-//
-// v3 (2026-08-30): the quant-primary pivot. This one ALSO resets
-// meta.startDate to today — a deliberate one-time restart (the plan is
-// substantively different, not just updated), gated so it only fires once
-// per save via the `savedVersion < 3` check below. Do not repeat this
-// startDate-reset pattern for ordinary future content bumps.
-//
-// v4 (2026-10-01): Quant-primary -> Germany MS (CS/AI, Winter 2027/28).
-// A full lane change, so it archives the quant skills/courses/projects/
-// milestones and the quant-plan progress into STATE.archive.quant (nothing
-// is deleted), replaces them with the Germany plan, and pins startDate to
-// PLAN_START_DATE — this plan is calendar-anchored (deadlines are fixed
-// dates), so Day N must always mean the same date regardless of load day.
-//
-// v5 (2026-10-06): GATE dropped — GRE General is the only admission test.
-// The roadmap's task/slot counts are unchanged on purpose (roadmapDone and
-// dailyPlanDone are keyed by position), so existing ticks stay on the same
-// rows. Reference content is replaced as in v4; user-editable text (skill
-// notes, course notes, application notes) is only patched where it still
-// holds the exact seeded wording.
-//
-// v6 (2026-10-06, evening): the lean re-plan after the deep dive and the
-// Bennett credit audit. Roadmap, timetable, strategy and milestone text are
-// replaced (reference content); the shortlist changes (TUM/KIT/RWTH/Saarland/
-// FAU/Tübingen leave the tracker, TU Berlin/Darmstadt/Dortmund/FU Berlin/
-// Passau/Göttingen/HPI/TUHH come in) and the GRE skills are archived. Because
-// the roadmap's tasks changed, only Week 1 ticks and day-1-to-6 slot ticks
-// are kept; everything else is archived in STATE.archive.preV6, not deleted.
-//
-// v7 (2026-10-07): IELTS made realistic — nothing IELTS before 31 Oct (the
-// NPTEL exams come first), sit in mid-December, retake in late January — and
-// TOEFL removed from the plan. Task/slot counts are unchanged except one task
-// appended to a Phase 2 week, so every existing tick keeps its position; only
-// text is replaced, and the TOEFL practice resource is dropped if untouched.
-//
-// v8 (2026-11-04): the intake moves from Winter 2027/28 to Sept 2028 (Winter
-// 2028/29). The plan grows from 355 to 721 days (Day 721 = 2028-09-20). Phases 0-1
-// keep their ticks (positions 0-* and 1-*); Phases 2-6 are new, so older ticks are
-// archived in STATE.archive.preV8, not deleted. APS/IELTS/dMAT move to 2027, TU Berlin
-// becomes conditional, TUHH leaves, KIT is a GRE-gated stretch, DAAD is marked closed
-// to India, and three loan scholarships are added to the tracker.
-const CONTENT_VERSION = 8;
-const TOTAL_PLAN_DAYS = 721; // Day 1 = 2026-10-01, Day 721 = 2028-09-20 (arrival)
-
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return migrateContent(JSON.parse(raw));
-  } catch (e) { console.warn("Failed to parse saved state, resetting.", e); }
-  const fresh = getFreshDefaultState();
-  fresh.meta.startDate = PLAN_START_DATE; // calendar-anchored plan (v4+): Day 1 is always 2026-10-01
-  fresh.meta.contentVersion = CONTENT_VERSION;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-  return fresh;
-}
-
-function migrateContent(saved) {
-  const savedVersion = saved.meta ? (saved.meta.contentVersion || 0) : 0;
-  if (savedVersion >= CONTENT_VERSION) return saved;
-  const fresh = getFreshDefaultState();
-
-  // Pure reference content — no user-editable fields live inside these,
-  // progress is tracked separately (roadmapDone/dailyPlanDone are their
-  // own top-level objects), so a full replace is safe.
-  saved.roadmap = fresh.roadmap;
-  saved.timetable = fresh.timetable;
-  saved.strategy = fresh.strategy;
-
-  // Milestones: title/criteria/dueDay are authored by me, but `status` is
-  // the user's own — preserve it per-id while refreshing the text.
-  saved.milestones = fresh.milestones.map(fm => {
-    const existing = (saved.milestones || []).find(m => m.id === fm.id);
-    return existing ? { ...fm, status: existing.status } : fm;
-  });
-
-  // Courses are fully user-editable (status, notes, even url/name), so this
-  // only ADDS new resources that didn't exist before — never overwrites or
-  // removes anything the user already has.
-  saved.courses = saved.courses || [];
-  fresh.courses.forEach(fc => {
-    if (!saved.courses.find(c => c.id === fc.id)) saved.courses.push(fc);
-  });
-
-  // Skills are user-tracked (level/target get edited as real progress is
-  // made) but new skill entries need the same additive-only treatment as
-  // courses — this was missing before v3 and is why new skills would
-  // otherwise never appear on an existing save.
-  saved.skills = saved.skills || [];
-  fresh.skills.forEach(fs => {
-    if (!saved.skills.find(s => s.id === fs.id)) saved.skills.push(fs);
-  });
-
-  // v3-only, one-time: the quant pivot is a genuine restart, not a content
-  // patch — Day 1 becomes whenever this migration actually runs. Gated so
-  // it never re-fires for a save already past v3 on some future v4+.
-  if (savedVersion < 3) {
-    saved.meta = saved.meta || {};
-    saved.meta.startDate = todayISO();
-  }
-
-  // v4-only, one-time: the Germany-MS lane change. Archive (never delete)
-  // everything quant-specific, then swap in the Germany plan.
-  if (savedVersion < 4) migrateToGermanyPlan(saved, fresh);
-
-  // v5-only, one-time: GATE removed from the plan.
-  if (savedVersion < 5) migrateToGreOnly(saved);
-
-  // v6-only, one-time: the lean re-plan.
-  if (savedVersion < 6) migrateToLeanPlan(saved, fresh);
-
-  // v7-only, one-time: realistic IELTS timing, no TOEFL.
-  if (savedVersion < 7) migrateToRealisticIelts(saved);
-
-  // v8-only, one-time: the Sept 2028 re-plan.
-  if (savedVersion < 8) migrateToSept2028(saved, fresh);
-
-  saved.meta = saved.meta || {};
-  saved.meta.contentVersion = CONTENT_VERSION;
-  saved.meta.lastUpdated = todayISO();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-  return saved;
-}
-
-const V4_ARCHIVED_COURSE_IDS = ["python-tutor", "stat110", "sqlzoo", "bandit", "tlcl", "mit-ocw-prob", "brainstellar",
-  "janestreet-puzzles", "quantconnect", "zipline", "alpaca", "gt-cs7646", "quantstart-articles"];
-function migrateToGermanyPlan(saved, fresh) {
-  saved.archive = saved.archive || {};
-  const freshSkillIds = fresh.skills.map(s => s.id);
-  saved.archive.quant = {
-    archivedOn: todayISO(),
-    startDate: saved.meta ? saved.meta.startDate : null,
-    skills: (saved.skills || []).filter(s => !freshSkillIds.includes(s.id)),
-    courses: (saved.courses || []).filter(c => V4_ARCHIVED_COURSE_IDS.includes(c.id)),
-    projects: (saved.projects || []).filter(p => p.id === "proj-quant" || p.id === "proj-rag"),
-    roadmapDone: saved.roadmapDone || {},
-    dailyPlanDone: saved.dailyPlanDone || {}
-  };
-
-  // Skills: the Germany skill set, but any skill whose id survives
-  // (dsa, linalg, probstat, dlai) keeps the user's own level + history.
-  saved.skills = fresh.skills.map(fs => {
-    const existing = (saved.skills || []).find(s => s.id === fs.id);
-    return existing ? { ...fs, level: existing.level, history: existing.history || fs.history } : fs;
-  });
-
-  // Courses: drop the archived quant resources, keep anything the user
-  // added themselves, then add the Germany library (additive).
-  saved.courses = (saved.courses || []).filter(c => !V4_ARCHIVED_COURSE_IDS.includes(c.id));
-  fresh.courses.forEach(fc => { if (!saved.courses.find(c => c.id === fc.id)) saved.courses.push(fc); });
-
-  saved.projects = (saved.projects || []).filter(p => p.id !== "proj-quant" && p.id !== "proj-rag");
-  fresh.projects.forEach(fp => { if (!saved.projects.find(p => p.id === fp.id)) saved.projects.push(fp); });
-
-  saved.applications = saved.applications || [];
-  fresh.applications.forEach(fa => { if (!saved.applications.find(a => a.id === fa.id)) saved.applications.push(fa); });
-
-  saved.resume = saved.resume || fresh.resume;
-  saved.resume.claims = (saved.resume.claims || []).filter(c => c.skill !== "Algorithmic Trading");
-  if (!saved.resume.claims.find(c => c.skill === "German")) saved.resume.claims.push(fresh.resume.claims.find(c => c.skill === "German"));
-
-  saved.achievements = saved.achievements || [];
-  const pivot = fresh.achievements.find(a => a.id === "a3");
-  if (pivot && !saved.achievements.find(a => a.id === "a3")) saved.achievements.unshift(pivot);
-
-  // Progress keys are day/phase-indexed, so quant-plan ticks would land on
-  // the wrong Germany tasks — start clean (the old ticks are archived above).
-  saved.roadmapDone = {};
-  saved.dailyPlanDone = {};
-  saved.meta = saved.meta || {};
-  saved.meta.startDate = PLAN_START_DATE;
-}
-
-// Strip GATE from user-editable text without clobbering anything the user
-// rewrote: each pair only fires if the seeded phrase is still there verbatim.
-const V5_TEXT_PATCHES = {
-  skills: {
-    toc: [["GATE CS and TU Darmstadt's exam.", "the KIT interview and TU Darmstadt's exam."]],
-    probstat: [["TUM test area (b) + GATE.", "TUM test area (b) + the TU Darmstadt exam."]],
-    linalg: [["maintain via GATE practice, no dedicated block.", "maintain via GRE Quant and dMAT practice, no dedicated block."]],
-    db_arch: [["TUM test area (d) + GATE DBMS/COA sections.", "TUM test area (d) + the TU Darmstadt exam (DBMS / computer architecture)."]]
-  },
-  courses: {
-    "tud-examples": [[" or GATE ≥750.", "."]],
-    "mit-6042": [["(TUM test area b, GATE)", "(TUM test area b)"]]
-  },
-  applications: {
-    "app-saar": [["GRE or GATE (no minimum)", "GRE (no minimum score)"]],
-    "app-tum": [["GRE Q164/AWA4 or GATE CS.", "GRE Q164/AWA4 (hard minimums; no GATE route used)."]],
-    "app-fau": [["GATE CS/DA route (or GRE General + Math Subject).", "GRE General accepted (Math Subject Test optional; aim above the 60th percentile) — checked 6 Oct 2026."]],
-    "app-kit": [["GRE V151/Q164/AWA4 or GATE.", "GRE V151/Q164/AWA4."]],
-    "app-tud": [[" or GATE ≥750.", "."]]
-  }
+const ICON = {
+  today: '<path d="M4 12l5 5L20 6"/>', skills: '<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/>', gre: '<path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/>',
+  projects: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>', masters: '<path d="M2 9l10-5 10 5-10 5L2 9zM6 11v5c3 3 9 3 12 0v-5"/>', progress: '<path d="M4 20V10M12 20V4M20 20v-7"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>',
+  play: '<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>', out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12l5 5L19 7"/>'
 };
-function applyTextPatches(saved, patches) {
-  const field = { skills: "note", courses: "notes", applications: "notes" };
-  Object.keys(patches).forEach(list => {
-    (saved[list] || []).forEach(item => {
-      (patches[list][item.id] || []).forEach(([from, to]) => {
-        const f = field[list];
-        if (typeof item[f] === "string") item[f] = item[f].split(from).join(to);
-      });
-    });
+const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
+/* ---------- steps ---------- */
+const STEP = {}, LANE_OF = {};
+for (const [lane, l] of Object.entries(LANES)) l.skills.forEach(s => LANE_OF[s] = lane);
+for (const [sid, s] of Object.entries(SKILLS)) {
+  s.id = sid; s.ids = s.steps.map(([title, detail, url]) => {
+    const id = `${sid}:${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60)}`;
+    STEP[id] = { id, title, detail, url, skill: sid, lane: LANE_OF[sid], area: LANES[LANE_OF[sid]].area }; return id;
   });
 }
-function migrateToGreOnly(saved) {
-  // The GATE portal is no longer part of the plan.
-  saved.courses = (saved.courses || []).filter(c => c.id !== "gate2027");
-  applyTextPatches(saved, V5_TEXT_PATCHES);
-}
+const doneRec = id => Store.get("done:" + id);
+const spKey = (date, n) => `sp:${date}:${n}`;
+const isDone = (id, date) => id[0] === "@" ? !!Store.get(spKey(date, id.slice(1))) : !!doneRec(id);
+const progress = s => { const n = s.ids.filter(doneRec).length; return { n, all: s.ids.length, pct: Math.round(100 * n / s.ids.length) }; };
+const laneSkills = lane => { const pin = (Store.get("pin:" + lane) || {}).skill, a = LANES[lane].skills; return pin && a.includes(pin) ? [pin, ...a.filter(x => x !== pin)] : a; };
+const nextStep = (lane, skip) => { for (const s of laneSkills(lane)) for (const id of SKILLS[s].ids) if (!doneRec(id) && !skip.has(id)) return id; return null; };
+const activeSkill = lane => laneSkills(lane).find(s => SKILLS[s].ids.some(id => !doneRec(id)));
 
-// v6 text patches — same rule: only fires where the seeded phrase is still there verbatim.
-const V6_TEXT_PATCHES = {
-  skills: {
-    toc: [["Feeds the TUM written test (area c), the KIT interview and TU Darmstadt's exam.", "Feeds the TU Darmstadt entrance exam, Göttingen's aptitude test and admission interviews."]],
-    probstat: [["TUM test area (b) + the TU Darmstadt exam.", "Your thinnest credit area (~24 ECTS-equivalent) + the TU Darmstadt exam."]],
-    linalg: [["maintain via GRE Quant and dMAT practice, no dedicated block.", "maintain via dMAT practice, no dedicated block."]],
-    db_arch: [["TUM test area (d) + the TU Darmstadt exam (DBMS / computer architecture).", "TU Darmstadt exam (DBMS / computer architecture) + the TU Dresden/Berlin credit tables."]],
-    english_test: [["(Tübingen, Saarland, TU Darmstadt ask for 7.0)", "(TU Darmstadt asks 7.0, TU Berlin and Göttingen 6.5; APS and the visa need an approved certificate — medium-of-instruction letters are not accepted there)"]],
-    dmat: [["consider requesting ADHD accommodations (≥10 weeks before the test).", "consider requesting ADHD accommodations (≥10 weeks before the test). Eligibility: APS exempts bachelor students who have not completed 7 semesters of a 4-year program — you complete semester 7 in Dec 2026; confirm with APS."]],
-    app_docs: [["5/6 = motivation letter + TUM statement/essay + tabular CV reviewed by two humans (not AI) and mapped to each program's modules. TUM excludes AI-written applications.", "5/6 = motivation letters + credit-mapping tables + tabular CV reviewed by two humans (not AI) and mapped to each program's modules. Write every letter yourself, no AI."]],
-    interview: [["4/6 = would score ≥30/60 on KIT's interview (motivation + technical depth on your own projects). Two recorded mock orals before June.", "4/6 = can explain your own projects and your motivation for 10 minutes without notes (admission interviews, aptitude tests). Two recorded mock orals before June."]]
-  },
-  courses: {
-    powerprep: [["Test 1 cold = diagnostic (Day 10).", "OPTIONAL: GRE is parked until the 15 Jan decision. If you add it, Test 1 cold = diagnostic."]],
-    gregmat: [["The most-recommended course on r/GRE (community consensus).", "OPTIONAL (GRE parked until 15 Jan). The most-recommended course on r/GRE (community consensus)."]]
-  }
-};
-// Applications that stay in the tracker: refresh the note from the new seed only if it still
-// holds the previous seeded text. The six dropped programs leave only if untouched.
-const V6_APP_OLD_NOTES = {
-  "app-daad": "Working deadline 15 Oct — confirm in the portal (select India).",
-  "app-tub": "Safe-ish (open admission). No GRE. Credit minimums: 12 CP theory, 12 CP comp. eng., 18 CP maths.",
-  "app-tud": "Direct via TUCaN, paper documents by post. 60 ECTS matching core; exam ~1 Sep unless GRE V155/Q165/AWA3.5.",
-  "app-passau": "No GRE. APS by the deadline. A1 German by end of year 1. No tuition."
-};
-const V6_DROPPED_APPS = ["app-rwth", "app-tue", "app-saar", "app-tum", "app-fau", "app-kit"];
-const V6_DOSSIER_OLD = {
-  description: "Everything the universities actually score: transcript credit mapping against each program's required areas, motivation letter, TUM statement + essay, tabular CV, LORs, APS certificate, uni-assist VPD. TUM's first stage is 50 of 57 points on curricular fit — this dossier, not the CGPA, is what decides admits.",
-  milestones: [
-    "Bennett documents received: module handbook, CGPA→% rule, minimum pass grade, rank letter",
-    "DAAD submitted (letter, CV, LOR, transcripts, IELTS)",
-    "APS dossier couriered",
-    "Credit-mapping table done for TUM, KIT, TUD, RWTH, TU Berlin, Passau",
-    "Master motivation letter reviewed by two humans",
-    "TUM essay + statement of reasons final",
-    "TUM VPD filed via uni-assist",
-    "All 7–9 applications submitted"
-  ]
-};
-const V7_TEXT_PATCHES = {
-  skills: {
-    english_test: [["PROVISIONAL until the Day 2 full mock.", "PROVISIONAL until your first full mock (31 Oct)."]]
-  },
-  courses: {
-    "aps-leaflet": [["For the visa only IELTS/TOEFL/Goethe count — NOT medium-of-instruction letters.", "For the visa only approved certificates (IELTS, Goethe) count — NOT medium-of-instruction letters."]]
-  }
-};
-function migrateToRealisticIelts(saved) {
-  // Drop the TOEFL practice resource unless the user already started it.
-  saved.courses = (saved.courses || []).filter(c => !(c.id === "toefl-practice" && c.status === "not-started"));
-  applyTextPatches(saved, V7_TEXT_PATCHES);
-}
-
-function migrateToLeanPlan(saved, fresh) {
-  saved.archive = saved.archive || {};
-  const prev = saved.archive.preV6 = saved.archive.preV6 || {};
-  prev.archivedOn = todayISO();
-
-  // Progress: the roadmap tasks changed, so keep only Week 1 ticks (positions 0-0-*)
-  // and the slot ticks of days 1-6; the rest is archived.
-  prev.roadmapDone = saved.roadmapDone || {};
-  prev.dailyPlanDone = saved.dailyPlanDone || {};
-  saved.roadmapDone = Object.fromEntries(Object.entries(prev.roadmapDone).filter(([k]) => k.startsWith("0-0-")));
-  saved.dailyPlanDone = Object.fromEntries(Object.entries(prev.dailyPlanDone).filter(([k]) => parseInt(k, 10) <= 6));
-
-  // GRE skills leave the active list (they would otherwise read as the "weakest" skill).
-  const GRE_SKILLS = ["gre_quant", "gre_verbal"];
-  prev.skills = (saved.skills || []).filter(s => GRE_SKILLS.includes(s.id));
-  saved.skills = (saved.skills || []).filter(s => !GRE_SKILLS.includes(s.id));
-
-  applyTextPatches(saved, V6_TEXT_PATCHES);
-
-  // Applications.
-  saved.applications = saved.applications || [];
-  const untouched = a => a.status === "planned" && !a.dateApplied;
-  prev.droppedApplications = saved.applications.filter(a => V6_DROPPED_APPS.includes(a.id) && untouched(a));
-  saved.applications = saved.applications.filter(a => !(V6_DROPPED_APPS.includes(a.id) && untouched(a)));
-  saved.applications.forEach(a => {
-    const old = V6_APP_OLD_NOTES[a.id], fa = fresh.applications.find(x => x.id === a.id);
-    if (old && fa && a.notes === old) a.notes = fa.notes;
+/* ---------- today's list: built from whatever comes next, so nothing is ever "missed" ---------- */
+const defaultSize = date => parse(date).getDay() === 0 ? "light" : "full";
+function build(date, size) {
+  const used = new Set(), out = [], did = {};
+  Object.keys(Store.d).filter(k => k.startsWith("done:")).forEach(k => {
+    const r = Store.d[k], st = STEP[k.slice(5)];
+    if (r[0] && r[0].d === date && st) (did[st.lane] ||= []).push([r[1], st.id]);
   });
-  fresh.applications.forEach(fa => { if (!saved.applications.find(a => a.id === fa.id)) saved.applications.push(fa); });
-
-  // Dossier project: refresh wording that still equals the previous seed.
-  const dossier = (saved.projects || []).find(p => p.id === "proj-dossier");
-  const freshDossier = fresh.projects.find(p => p.id === "proj-dossier");
-  if (dossier && freshDossier) {
-    if (dossier.description === V6_DOSSIER_OLD.description) dossier.description = freshDossier.description;
-    (dossier.milestones || []).forEach((m, i) => {
-      if (m.title === V6_DOSSIER_OLD.milestones[i] && freshDossier.milestones[i]) m.title = freshDossier.milestones[i].title;
-    });
+  Object.values(did).forEach(a => a.sort((x, y) => x[0] - y[0]));
+  for (let lane of SIZES[size].lanes) {
+    if (lane === "rot") lane = ROTATE[parse(date).getDay()];
+    if (SPECIAL[lane]) { out.push("@" + lane); continue; }
+    const id = did[lane] && did[lane].length ? did[lane].shift()[1] : nextStep(lane, used);
+    if (id) { used.add(id); out.push(id); continue; }
+    const own = { proj: ["own1", "own2", "own3"], exp: ["ownx"], gre: ["grep"], idea: ["explain"] }[lane];
+    if (own) { const n = own.find(x => !out.includes("@" + x)); if (n) out.push("@" + n); continue; }
+    /* this track is finished: borrow from the study track with the most left */
+    const left = l => LANES[l].skills.reduce((a, s) => a + SKILLS[s].ids.filter(i => !doneRec(i) && !used.has(i)).length, 0);
+    const other = ["dsa", "ml", "apps", "data", "infra", "robot"].sort((a, b) => left(b) - left(a))[0], alt = nextStep(other, used);
+    if (alt) { used.add(alt); out.push(alt); }
   }
+  Object.values(did).flat().forEach(x => out.push(x[1]));
+  Object.keys(SPECIAL).forEach(n => { if (Store.get(spKey(date, n)) && !out.includes("@" + n)) out.push("@" + n); });
+  return { size, items: out };
 }
-
-// v8 text patches — user-editable fields only change where the seeded phrase is still verbatim.
-const V8_TEXT_PATCHES = {
-  skills: {
-    german: [["True zero baseline on 1 Oct 2026. ~350–450 hours to B1 → 8–10 h/week average.", "True zero baseline on 1 Oct 2026. A1 exam 8/9 Dec 2026, A2 course Jan–Jun 2027, B1 course Jul–Nov 2027, B1 exam Dec 2027–Jan 2028. ~350–450 hours to B1 → about 6–8 h/week on average over 14 months."]],
-    english_test: [["PROVISIONAL until your first full mock (31 Oct).", "Sit ONE computer-delivered test between 1 Aug and 31 Oct 2027 (the result must be under a year old at the visa; November is the retake slot) — a free practice test before then is only a diagnostic."]],
-    dmat: [["Eligibility: APS exempts bachelor students who have not completed 7 semesters of a 4-year program — you complete semester 7 in Dec 2026; confirm with APS.", "Eligibility confirmed 4 Nov 2026: APS requires the dMAT for all B.Tech/B.Eng degrees. Sittings published: 16 Jan and 13 Mar 2027 (EUR 150, valid indefinitely, unlimited retakes); later 2027 dates are not announced yet — backstop: certificate in hand by 15 Jan 2028."]]
-  },
-  courses: {
-    powerprep: [["OPTIONAL: GRE is parked until the 15 Jan decision. If you add it", "OPTIONAL: only for the KIT gate (free diagnostic in July 2027). If you add it"]],
-    gregmat: [["OPTIONAL (GRE parked until 15 Jan).", "OPTIONAL (only if the July 2027 KIT gate is a GO)."]]
-  }
-};
-// The v7 seed values of the applications that stay in the tracker (deadline + notes), so a date or note
-// you edited yourself is never overwritten — only values that still equal the old seed are refreshed.
-const V7_APP_SEED = {"app-daad":{"deadline":"2026-10-15","notes":"OPTIONAL — skip by default. 15 Oct is the plan's working date, not confirmed: select India in the DAAD portal and apply only if the real deadline fits and you want to spend the week on it. Needs a CV (≤3 pages), a 1–3-page letter, 1 professor LOR, transcripts and English proof."},"app-tub":{"deadline":"2027-08-31","notes":"CORE. Open admission; no GRE; credit match: 36 CP CS foundations (12 theory, 12 computer engineering, 12 methodological) + 18 CP maths + ≥30 CP more CS; IELTS 6.5; suitability form; APS + uni-assist VPD. Window ~1 Jun–31 Aug (2026 pattern). Your theory credit hangs on Algorithms (DAA) counting as theory."},"app-tud":{"deadline":"2027-07-15","notes":"CORE. Direct via TUCaN; paper documents must ARRIVE by 15 Jul (window 1 Jun–15 Jul). ≥60 CP core match; IELTS 7.0 / C1; a 90-minute on-campus exam in the first week of September unless GRE V155/Q165/AWA3.5 — plan the trip and visa timing."},"app-dortmund":{"deadline":"2027-05-15","notes":"CORE, safe. Not admission-restricted; grade ≥2.7; ≥44 CP maths/CS/statistics (≥8 CP algorithms & data structures, ≥16 CP maths); any B2 English proof; no German needed. The pages give 15 May, 15 Jun (2026/27 extension) and 15 Jul — 15 May is the cautious date; verify. NRW tuition is free today (fees discussed, nothing found as law)."},"app-fub":{"deadline":"2027-05-31","notes":"CORE. English-taught, 4 semesters, free. ≥20 LP maths (≥5 linear algebra/calculus, ≥5 probability/statistics), ≥10 CS (≥5 algorithms, ≥5 a programming language). C1 English is waived for English-instruction degrees (get the Bennett letter) — APS and the visa still need IELTS. VPD via uni-assist."},"app-passau":{"deadline":"2027-05-31","notes":"PRE-CHECK FIRST: it needs ≥35 ECTS maths and you have ~24 (~30 with Statistical ML). Email Passau whether statistics/ML/algorithms count as maths; skip if not. Otherwise: grade ≤2.7 or top 70%, IELTS 5.5, uni-assist 1 Apr–31 May, no tuition, A1 German by the end of year 1. Small town."},"app-goe":{"deadline":"2027-04-15","notes":"BACKUP. C1 English (IELTS 6.5) or a ≥2-year degree taught only in English; a ~60-minute aptitude test for all international applicants; certificates must be ≤2 years old. Small city, modest job market."},"app-hpi":{"deadline":"2027-06-01","notes":"STRETCH (admission-restricted). No tuition, GRE not required, IELTS 6.0, deadline ~1 Jun, scholarship deadline ~12 May — third-party info only; email studinfo@hpi.de with your credit list before applying."},"app-tuhh":{"deadline":"2027-03-01","notes":"STRETCH — conditional. Window 1 Dec–1 Mar and an APS certificate is required, which may not exist by 1 Mar. 'Very good' grades (no number published), IELTS 6.5, MINTFIT test, GRE not considered. Ask your senior whether TUHH accepts proof that the APS application was submitted."}};
-const V8_OLD_ITEM_IDS = ["aps-ask", "passau-check", "lor", "bennett-docs", "aps-docs", "audit", "internship", "reverify", "ielts-prep", "ielts-book", "ielts-sit", "a1-done", "a2-start", "sem7-marks", "gre-decision", "dmat-sit", "aps-cert", "vpd", "grad-docs", "b1-book", "blocked", "b1-done", "tud-exam", "arrival"];
-
-function migrateToSept2028(saved, fresh) {
-  saved.archive = saved.archive || {};
-  const prev = saved.archive.preV8 = saved.archive.preV8 || {};
-  prev.archivedOn = todayISO();
-
-  // Roadmap ticks: Phases 0-1 keep their positions; Phases 2-6 are new, so older ticks are archived.
-  prev.roadmapDone = saved.roadmapDone || {};
-  saved.roadmapDone = Object.fromEntries(Object.entries(prev.roadmapDone).filter(([k]) => k.startsWith("0-") || k.startsWith("1-")));
-
-  // Deadline tracker: the old items were re-dated or re-worded, so their done-flags are archived too.
-  if (saved.deadlines && saved.deadlines.done) {
-    prev.deadlinesDone = saved.deadlines.done;
-    saved.deadlines.done = Object.fromEntries(Object.entries(saved.deadlines.done).filter(([k]) => !V8_OLD_ITEM_IDS.includes(k)));
-  }
-
-  applyTextPatches(saved, V8_TEXT_PATCHES);
-
-  // Applications: refresh only untouched seeds; DAAD closes; TUHH leaves if untouched; new rows are added.
-  saved.applications = saved.applications || [];
-  saved.applications.forEach(a => {
-    const o = V7_APP_SEED[a.id], fa = fresh.applications.find(x => x.id === a.id);
-    if (!o || !fa) return;
-    if (a.deadline === o.deadline) a.deadline = fa.deadline;
-    if (a.notes === o.notes) a.notes = fa.notes;
-    if (a.id === "app-daad" && a.status === "planned") a.status = fa.status;
-  });
-  const untouched = a => a.status === "planned" && !a.dateApplied;
-  prev.droppedApplications = saved.applications.filter(a => a.id === "app-tuhh" && untouched(a));
-  saved.applications = saved.applications.filter(a => !(a.id === "app-tuhh" && untouched(a)));
-  fresh.applications.forEach(fa => { if (!saved.applications.find(a => a.id === fa.id)) saved.applications.push(fa); });
-
-  // Resource library + project names that still carry the old wording.
-  const faq = (saved.courses || []).find(c => c.id === "dmat-faq");
-  if (faq && faq.name === "dMAT India FAQ (check weekly for the Q1 2027 date)") faq.name = "dMAT India FAQ (sittings 16 Jan and 13 Mar 2027; check d-mat.de each quarter)";
-  const dossier = (saved.projects || []).find(p => p.id === "proj-dossier");
-  if (dossier && dossier.name === "Germany application dossier (Winter 2027/28)") dossier.name = "Germany application dossier (Winter 2028/29)";
+function plan(date) {
+  const p = Store.get("day:" + date);
+  if (!p) return build(date, defaultSize(date));
+  const extra = build(date, p.size).items.filter(id => isDone(id, date) && !p.items.includes(id));
+  return { size: p.size, items: [...p.items.filter(id => id[0] === "@" ? SPECIAL[id.slice(1)] : STEP[id]), ...extra] };
 }
-
-function saveState() {
-  STATE.meta.lastUpdated = todayISO();
-  checkLevelUp();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE));
-}
-function checkLevelUp() {
-  const { level, title } = levelInfo();
-  const known = STATE.meta.lastKnownLevel || 1;
-  if (level > known) {
-    STATE.meta.lastKnownLevel = level;
-    STATE.achievements.unshift({ id: uid("a"), date: todayISO(), title: `Level ${level}: ${title}`, description: "Earned through logged activity — tasks completed, milestones passed, days shown up." });
-    setTimeout(() => toast(`🚀 Level up → ${level}: ${title}`, true), 50);
-  }
-}
-
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function uid(prefix) {
-  return prefix + "_" + Math.random().toString(36).slice(2, 9);
-}
-
-function daysBetween(a, b) {
-  const A = new Date(a + "T00:00:00");
-  const B = new Date(b + "T00:00:00");
-  return Math.round((B - A) / 86400000);
-}
-
-// Calendar date for a plan day (Day 1 = startDate).
-function planDayDate(dayNum) {
-  const d = new Date(STATE.meta.startDate + "T00:00:00");
-  d.setDate(d.getDate() + dayNum - 1);
-  return d;
-}
-function fmtPlanDay(dayNum) {
-  return planDayDate(dayNum).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
-
-function currentPlanDay() {
-  const d = daysBetween(STATE.meta.startDate, todayISO()) + 1;
-  return d < 1 ? 1 : d;
-}
-
-function fmtDate(iso) {
-  if (!iso) return "–";
-  const d = new Date(iso + "T00:00:00");
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
-/* ---------------------------- Toast ---------------------------- */
-let toastTimer = null;
-function toast(msg, celebrate) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.classList.toggle("celebrate", !!celebrate);
-  el.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), celebrate ? 3200 : 2200);
-}
-
-/* ---------------------------- Modal ---------------------------- */
-function openModal(innerHtml) {
-  document.getElementById("modalContent").innerHTML = innerHtml;
-  document.getElementById("modalBackdrop").classList.remove("hidden");
-}
-function closeModal() {
-  document.getElementById("modalBackdrop").classList.add("hidden");
-  document.getElementById("modalContent").innerHTML = "";
-}
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("modalBackdrop").addEventListener("click", (e) => {
-    if (e.target.id === "modalBackdrop") closeModal();
-  });
-});
-
-/* ---------------------------- Badges / small helpers (shared) ---------------------------- */
-function statusBadge(status) {
-  const map = {
-    "applied": ["badge-neutral", "fa-paper-plane"],
-    "interview": ["badge-warning", "fa-comments"],
-    "offer": ["badge-good", "fa-circle-check"],
-    "rejected": ["badge-critical", "fa-circle-xmark"],
-    "ghosted": ["badge-serious", "fa-ghost"],
-    "not-started": ["badge-neutral", "fa-circle"],
-    "in-progress": ["badge-warning", "fa-spinner"],
-    "planned": ["badge-neutral", "fa-circle-dot"],
-    "done": ["badge-good", "fa-circle-check"],
-    "completed": ["badge-good", "fa-circle-check"],
-    "pending": ["badge-neutral", "fa-hourglass-half"],
-    "passed": ["badge-good", "fa-circle-check"],
-    "failed": ["badge-critical", "fa-circle-xmark"],
-    "scheduled": ["badge-warning", "fa-calendar"]
-  };
-  const [cls, icon] = map[status] || ["badge-neutral", "fa-circle"];
-  const label = status.replace(/-/g, " ");
-  return `<span class="badge ${cls}"><i class="fa-solid ${icon}"></i>${label}</span>`;
-}
-
-function levelColor(level) {
-  // maps a 0-6 skill level to a step on the sequential blue ramp
-  const steps = ["--seq-150","--seq-250","--seq-300","--seq-400","--seq-450","--seq-550","--seq-650"];
-  const idx = Math.max(0, Math.min(6, Math.round(level)));
-  return `var(${steps[idx]})`;
-}
-
-function escapeHtml(str) {
-  if (str == null) return "";
-  return String(str).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-}
-
-/* ============================================================
-   NAVIGATION
-   ============================================================ */
-const VIEW_TITLES = {
-  dashboard: ["Dashboard", "Your career operating system, at a glance"],
-  deadlines: ["Deadlines", "Every date that can cost you an admission — hard cutoffs, critical path, re-checks"],
-  mastersheet: ["Master Sheet", "Everything on one page — weeks, milestones, and the skill matrix"],
-  roadmap: ["Roadmap", "7 phases to arrival (Sept 2028) — gate by gate"],
-  timetable: ["Timetable & Calendar", "The daily template + a study-day log"],
-  skills: ["Skill Trackers", "Exams · German · CS foundations · Career — evidence-based, 0-6 scale"],
-  progress: ["Progress & Charts", "Skill growth, study hours, pace to arrival"],
-  projects: ["Projects", "Portfolio pieces in progress"],
-  courses: ["Courses & Resources", "The verified free-resource library"],
-  applications: ["Applications", "Universities, scholarships & Werkstudent pipeline"],
-  interviews: ["Interviews", "Rounds, prep notes, outcomes"],
-  competitions: ["Competitions", "Kaggle, hackathons, and the rest"],
-  studylog: ["Study & Exercise Log", "Daily hours by category + streaks"],
-  nptel: ["NPTEL Exam Tracker", "GenAI 16 Oct · Innovation 25 Oct — coverage, mocks, weak spots, daily plan"],
-  planner: ["Day-by-Day Plan", "20 Oct – 31 Dec · every block planned for you"],
-  milestones: ["Milestones", "Go/No-Go gates G0–G5 + arrival"],
-  reviews: ["Weekly / Monthly Review", "What got done, what didn't, why"],
-  notes: ["Notes", "Freeform, tagged"],
-  resume: ["Resume & Portfolio", "Only claim what you can demonstrate at 3+"],
-  achievements: ["Achievements", "The log of real, verified wins"],
-  settings: ["Settings & Backup", "Theme, data export/import, reset"]
-};
-
-function goToView(name) {
-  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
-  const target = document.getElementById("view-" + name);
-  if (!target) return;
-  target.classList.add("active");
-  const navBtn = document.querySelector(`.nav-item[data-view="${name}"]`);
-  if (navBtn) navBtn.classList.add("active");
-  const [title, sub] = VIEW_TITLES[name] || [name, ""];
-  document.getElementById("viewTitle").textContent = title;
-  document.getElementById("viewSub").innerHTML = sub + ` &nbsp;·&nbsp; Day <b>${currentPlanDay()}</b> of ${TOTAL_PLAN_DAYS}`;
-  renderView(name);
-  renderStakesBanner();
-  document.getElementById("sidebar").classList.remove("open");
-  document.getElementById("sidebarScrim").classList.remove("show");
-  window.scrollTo(0, 0);
-}
-
-const RENDERERS = {
-  dashboard: renderDashboard,
-  deadlines: renderDeadlines,    // deadlines.js
-  mastersheet: renderMasterSheet,
-  roadmap: renderRoadmap,
-  timetable: renderTimetable,
-  skills: renderSkills,          // trackers.js
-  progress: renderProgress,      // charts.js
-  projects: renderProjects,      // trackers.js
-  courses: renderCourses,        // trackers.js
-  applications: renderApplications, // trackers.js
-  interviews: renderInterviews,  // trackers.js
-  competitions: renderCompetitions, // trackers.js
-  studylog: renderStudyLog,      // trackers.js
-  nptel: renderNptel,            // nptel.js
-  planner: renderPlanner,        // planner.js
-  milestones: renderMilestones,
-  reviews: renderReviews,        // trackers.js
-  notes: renderNotes,
-  resume: renderResume,
-  achievements: renderAchievements,
-  settings: renderSettings
-};
-
-function renderView(name) {
-  const fn = RENDERERS[name];
-  if (fn) fn();
-}
-
-function refreshAll() {
-  saveState();
-  const active = document.querySelector(".view.active");
-  if (active) {
-    const name = active.id.replace("view-", "");
-    renderView(name);
-  }
-}
-
-/* ============================================================
-   GAMIFICATION — XP / Levels / Badges
-   (computed from real tracked activity, never a fake number —
-   if this reads as inflated, it's because the underlying data is)
-   ============================================================ */
-const LEVEL_TITLES = [
-  "Diagnostic Survivor", "Pattern Recognizer", "Habit Breaker", "Momentum Builder",
-  "Problem Solver", "Shipped Something Real", "Interview Sharp", "Bottleneck Killer",
-  "Offer Threat", "Groundtruth"
-];
-const LEVEL_THRESHOLDS = [0, 100, 250, 450, 700, 1000, 1350, 1750, 2200, 2700];
-
-function totalXP() {
-  STATE.pomodoroLog = STATE.pomodoroLog || [];
-  STATE.dailyPlanDone = STATE.dailyPlanDone || {};
-  const tasksDone = Object.values(STATE.roadmapDone || {}).filter(Boolean).length;
-  const milestonesPassed = STATE.milestones.filter(m => m.status === "passed").length;
-  const studyDays = STATE.studyLog.length;
-  const projectMilestones = STATE.projects.reduce((a, p) => a + (p.milestones || []).filter(m => m.done).length, 0);
-  const exerciseDays = STATE.exerciseLog.filter(e => e.done).length;
-  const pomodoroSessions = STATE.pomodoroLog.reduce((a, l) => a + l.count, 0);
-  const dailySlotsDone = Object.values(STATE.dailyPlanDone).filter(Boolean).length;
-  return tasksDone * 10 + milestonesPassed * 50 + studyDays * 5 + projectMilestones * 15 + exerciseDays * 3 + pomodoroSessions * 8 + dailySlotsDone * 4;
-}
-function levelInfo() {
-  const xp = totalXP();
-  let level = 1;
-  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
-    if (xp >= LEVEL_THRESHOLDS[i]) { level = i + 1; break; }
-  }
-  const idx = level - 1;
-  const floor = LEVEL_THRESHOLDS[idx];
-  const next = LEVEL_THRESHOLDS[idx + 1] ?? (floor + 600);
-  const pct = Math.min(100, Math.round(((xp - floor) / (next - floor)) * 100));
-  return { xp, level, title: LEVEL_TITLES[idx] || "Groundtruth", floor, next, pct };
-}
-
-/* ============================================================
-   STAKES BANNER (persistent, every view)
-   ============================================================ */
-function renderStakesBanner() {
-  const el = document.getElementById("stakesBanner");
-  if (!el) return;
-  const day = currentPlanDay();
-  const nextGate = STATE.milestones.find(m => m.status !== "passed" && m.status !== "failed") || STATE.milestones[STATE.milestones.length - 1];
-  const daysToGate = nextGate ? nextGate.dueDay - day : null;
-  const weakest = [...STATE.skills].sort((a, b) => (a.level - a.target) - (b.level - b.target))[0];
-  const cw = findCurrentWeek();
-  const weekTasksTotal = cw ? cw.week.tasks.length : 0;
-  const weekTasksDone = cw ? cw.week.tasks.filter((_, tIdx) => {
-    const pIdx = STATE.roadmap.indexOf(cw.phase);
-    const wIdx = cw.phase.weeks.indexOf(cw.week);
-    return (STATE.roadmapDone || {})[`${pIdx}-${wIdx}-${tIdx}`];
-  }).length : 0;
-  const onTrack = weekTasksTotal > 0 && weekTasksDone === weekTasksTotal;
-
-  // Strategy text style has changed over time (short phrase vs. full
-  // sentence) — take just the first clause of `primary` so this banner
-  // can't break again if the wording style shifts once more.
-  const primaryHeadline = STATE.strategy.primary.split(/[—.]/)[0].trim();
-
-  el.className = "stakes-banner" + (onTrack ? " on-track" : "");
-  el.innerHTML = `
-    <i class="fa-solid ${onTrack ? "fa-fire" : "fa-triangle-exclamation"} sb-icon"></i>
-    <div>
-      <b>TARGET: ${escapeHtml(primaryHeadline)}</b> — on campus by Oct 2028.
-      <span class="sb-sub">&nbsp;Day ${day}/${TOTAL_PLAN_DAYS} ${daysToGate != null ? `· ${daysToGate <= 0 ? "GATE DUE NOW" : daysToGate + " days to " + nextGate.title} ` : ""}${dlBannerText() ? `· <b>${dlBannerText()}</b> ` : ""}· weakest right now: ${escapeHtml(weakest.name)} (${weakest.level}/6, needs ${weakest.target}/6)${onTrack ? " · this week's tasks: done" : ""}</span>
-    </div>
-  `;
-}
-
-/* ============================================================
-   FLOATING FOCUS TIMER (Pomodoro-style)
-   Two work presets (Quick 25 for the interruptible work window,
-   Deep 50 for the evening deep-work blocks) since one fixed length
-   didn't fit both kinds of time in the real schedule. Auto long-break
-   every 4th session, audio + browser notification on completion so
-   it's noticeable even if the tab isn't focused, and a hint pulled
-   from today's actual day-by-day plan instead of a generic label.
-   ============================================================ */
-const TIMER_DURATIONS = { quick: 25 * 60, deep: 50 * 60, break: 5 * 60, longBreak: 15 * 60 };
-const WORK_TYPES = ["quick", "deep"];
-let timer = { type: "quick", remaining: TIMER_DURATIONS.quick, running: false, intervalId: null };
-let notifyPermissionAsked = false;
-
-function fmtClock(sec) {
-  const m = Math.floor(sec / 60).toString().padStart(2, "0");
-  const s = Math.floor(sec % 60).toString().padStart(2, "0");
-  return `${m}:${s}`;
-}
-function todayPomodoroCount() {
-  const t = todayISO();
-  const entry = (STATE.pomodoroLog || []).find(l => l.date === t);
-  return entry ? entry.count : 0;
-}
-function logPomodoroSession() {
-  const t = todayISO();
-  STATE.pomodoroLog = STATE.pomodoroLog || [];
-  const entry = STATE.pomodoroLog.find(l => l.date === t);
-  if (entry) entry.count++;
-  else STATE.pomodoroLog.push({ date: t, count: 1 });
-  saveState();
-  return todayPomodoroCount();
-}
-/* The only path that adds study hours automatically — tied to a real
-   completed, timed session, not a typed-in number. This exists because
-   free-form hour entry is too easy to log wrong or inflate by accident. */
-function addStudyMinutes(category, minutes) {
-  const t = todayISO();
-  let entry = STATE.studyLog.find(l => l.date === t);
-  if (!entry) {
-    entry = { date: t, hours: {}, total: 0 };
-    STATE.studyLog.unshift(entry);
-    STATE.studyLog.sort((a, b) => b.date.localeCompare(a.date));
-  }
-  const added = Math.round((minutes / 60) * 100) / 100;
-  entry.hours[category] = Math.round(((entry.hours[category] || 0) + added) * 100) / 100;
-  entry.total = Math.round(Object.values(entry.hours).reduce((a, v) => a + v, 0) * 100) / 100;
-  saveState();
-}
-
-/* Sound + system notification — a silent toast is easy to miss,
-   especially mid-focus or if the tab isn't in front. */
-function playBeep() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [0, 0.18, 0.36].forEach((delay, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.frequency.value = i === 2 ? 880 : 660;
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
-      gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + delay + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.15);
-      osc.start(ctx.currentTime + delay);
-      osc.stop(ctx.currentTime + delay + 0.16);
-    });
-  } catch (e) { /* Web Audio unavailable — silent no-op, toast still fires */ }
-}
-function notifyCompletion(title, body) {
-  playBeep();
-  if (!("Notification" in window)) return;
-  if (Notification.permission === "granted") {
-    new Notification(title, { body, icon: "" });
-  } else if (Notification.permission !== "denied" && !notifyPermissionAsked) {
-    notifyPermissionAsked = true;
-    Notification.requestPermission().then(p => { if (p === "granted") new Notification(title, { body }); });
-  }
-}
-
-function todayHintFor(type) {
-  const plan = findDayPlan(currentPlanDay());
-  if (!plan) return "";
-  const p = plan.plan;
-  if (type === "quick") return p.daytime && p.daytime !== "—" ? `Today's work-window plan: ${p.daytime}` : "";
-  if (type === "deep") {
-    const parts = [p.deep1, p.deep2, p.deep3].filter(x => x && x !== "—");
-    return parts.length ? `Today's deep work: ${parts.join(" · ")}` : "";
-  }
-  return "";
-}
-function onCategoryChange() {
-  STATE.settings.lastTimerCategory = document.getElementById("ftCategory").value;
-  saveState();
-}
-function updateTimerUI() {
-  const total = TIMER_DURATIONS[timer.type];
-  const pctElapsed = Math.round(((total - timer.remaining) / total) * 100);
-  document.getElementById("ftRing").style.setProperty("--pct", pctElapsed);
-  document.getElementById("ftTimeCollapsed").textContent = fmtClock(timer.remaining);
-  document.getElementById("ftLabelCollapsed").textContent = timer.running ? (WORK_TYPES.includes(timer.type) ? "Focusing…" : "On break…") : "Focus timer";
-  document.getElementById("ftBigTime").textContent = fmtClock(timer.remaining);
-  document.getElementById("ftStartPause").innerHTML = timer.running ? '<i class="fa-solid fa-pause"></i> Pause' : '<i class="fa-solid fa-play"></i> Start';
-  const n = todayPomodoroCount();
-  document.getElementById("ftSessions").textContent = `${n} focus session${n === 1 ? "" : "s"} today${n > 0 && n % 4 === 0 ? " — long break earned" : ""}`;
-  document.getElementById("ftHint").textContent = todayHintFor(timer.type);
-}
-function toggleTimerExpanded() {
-  const el = document.getElementById("focusTimer");
-  const expanding = !el.classList.contains("expanded");
-  el.classList.toggle("expanded");
-  document.getElementById("ftClose").style.display = expanding ? "block" : "none";
-  updateTimerUI();
-}
-function collapseTimer(e) {
-  e.stopPropagation();
-  document.getElementById("focusTimer").classList.remove("expanded");
-  document.getElementById("ftClose").style.display = "none";
-}
-function setTimerDuration(type) {
-  if (timer.running) return;
-  timer.type = type;
-  timer.remaining = TIMER_DURATIONS[type];
-  document.getElementById("ftDurQuick").classList.toggle("active", type === "quick");
-  document.getElementById("ftDurDeep").classList.toggle("active", type === "deep");
-  document.getElementById("ftDurBreak").classList.toggle("active", type === "break" || type === "longBreak");
-  document.getElementById("ftCategoryField").style.display = WORK_TYPES.includes(type) ? "flex" : "none";
-  updateTimerUI();
-}
-// Suggests a sensible default the moment the widget is opened, based on
-// the real timetable block the current clock time falls in.
-// The deep-work span now runs 19:30 through 00:15, crossing midnight — a
-// naive upper-bound extension (e.g. "h < 24.25") would never fire, because
-// Date().getHours() resets to 0 after midnight rather than continuing past
-// 23.99. Needs an explicit OR for the post-midnight slice instead.
-function suggestTimerDefault() {
-  const h = new Date().getHours() + new Date().getMinutes() / 60;
-  if (h >= 19.5 || h < 0.25) return "deep";     // 19:30-00:15, spans midnight — Deep Work 1/2/3
-  if (h >= 9.5 && h < 18) return "quick";       // interruptible work window
-  return "quick";
-}
-function startPauseTimer(e) {
-  e.stopPropagation();
-  if (timer.running) {
-    clearInterval(timer.intervalId);
-    timer.running = false;
+const savePlan = (date, p) => Store.put("day:" + date, { size: p.size, items: p.items });
+function toggle(id, date) {
+  const p = plan(date), size = SIZES[p.size];
+  if (date >= startDate() && !Store.get("day:" + date) && p.items.includes(id)) savePlan(date, p);
+  if (id[0] === "@") {
+    const n = id.slice(1), k = spKey(date, n);
+    Store.get(k) ? Store.del(k) : Store.put(k, { d: date, m: SPECIAL[n].mins, a: SPECIAL[n].area });
   } else {
-    timer.running = true;
-    timer.intervalId = setInterval(() => {
-      timer.remaining--;
-      if (timer.remaining <= 0) {
-        clearInterval(timer.intervalId);
-        timer.running = false;
-        if (WORK_TYPES.includes(timer.type)) {
-          const count = logPomodoroSession();
-          const category = document.getElementById("ftCategory").value;
-          addStudyMinutes(category, TIMER_DURATIONS[timer.type] / 60);
-          if (document.querySelector(".view.active")?.id === "view-studylog") renderStudyLog();
-          if (document.querySelector(".view.active")?.id === "view-dashboard") renderDashboard();
-          const mins = Math.round(TIMER_DURATIONS[timer.type] / 60);
-          const isLongBreak = count % 4 === 0;
-          notifyCompletion("Focus session done", `${mins}min logged to ${category}. ${isLongBreak ? "Long break earned." : "Short break."}`);
-          toast(`${mins}min logged to ${category} — real time, not typed in.${isLongBreak ? " Long break earned." : ""}`, isLongBreak);
-          setTimerDuration(isLongBreak ? "longBreak" : "break");
-        } else {
-          notifyCompletion("Break's over", "Back to it.");
-          toast("Break's over.");
-          setTimerDuration(suggestTimerDefault());
-        }
-      }
-      updateTimerUI();
-    }, 1000);
+    const s = STEP[id];
+    doneRec(id) ? Store.del("done:" + id) : Store.put("done:" + id, { d: date, m: p.items.includes(id) && size.mins ? size.mins : LANES[s.lane].mins, a: s.area });
   }
-  updateTimerUI();
-}
-function resetTimer(e) {
-  e.stopPropagation();
-  clearInterval(timer.intervalId);
-  timer.running = false;
-  timer.remaining = TIMER_DURATIONS[timer.type];
-  updateTimerUI();
 }
 
-/* ============================================================
-   DASHBOARD
-   ============================================================ */
-function weakSkills() {
-  // Gap-based (v4): a skill is weak when it's 2+ points short of its own target.
-  return STATE.skills.filter(s => s.target - s.level >= 2);
+/* ---------- time ---------- */
+const entries = () => [...Store.all("done:"), ...Store.all("mins:"), ...Store.all("sp:")].filter(e => e.d && e.m > 0);
+function totals() {
+  const by = {}; entries().forEach(e => { const d = by[e.d] ||= { all: 0 }; d.all += e.m; const a = AREAS[e.a] ? e.a : "other"; d[a] = (d[a] || 0) + e.m; }); return by;
 }
 
-function findCurrentWeek() {
-  const day = currentPlanDay();
-  for (const phase of STATE.roadmap) {
-    for (const w of phase.weeks) {
-      const [start, end] = w.days.split("-").map(n => parseInt(n, 10));
-      if (day >= start && day <= end) return { phase, week: w, start, end };
-    }
+/* ---------- small pieces ---------- */
+const VIEWS = { today: "Today", skills: "AI Skills", gre: "GRE", projects: "Projects", masters: "Master's", progress: "Progress" };
+let view = "today", area = "all", openD = new Set(), spot = "", editing = "", flash = null;
+const dot = a => `<span class="dot c${AREAS[a].slot}"></span>`;
+const box = (on, act, attrs, label) => `<button class="box${on ? " on" : ""}" data-act="${act}" ${attrs} role="checkbox" aria-checked="${on}" aria-label="${esc(label)}">${on ? icon("check") : ""}</button>`;
+const more = (key, title, body, cls = "") => `<details class="${cls}" data-d="${esc(key)}" ${openD.has(key) ? "open" : ""}><summary>${title}</summary><div class="d-body">${openD.has(key) ? body() : ""}</div></details>`;
+const area_ = (key, label, ph, rows = 3) => `<label class="field"><span>${label}</span><textarea data-save="${esc(key)}" rows="${rows}" placeholder="${esc(ph)}">${esc((Store.get(key) || {}).text || "")}</textarea></label>`;
+const empty = t => `<p class="empty">${t}</p>`;
+
+function stepRow(id, date, inPlan) {
+  const sp = id[0] === "@", s = sp ? { ...SPECIAL[id.slice(1)], url: "" } : STEP[id], on = isDone(id, date), key = (inPlan ? "p-" : "s-") + id;
+  const where = sp ? (s.area === "other" ? "Light day" : AREAS[s.area].name) : SKILLS[s.skill].name, u = link(s.url || (!sp && s.area !== "proj" && SKILLS[s.skill].res[0] || [])[2]);
+  return `<li class="step${on ? " did" : ""}${spot === id && inPlan ? " spot" : ""}" id="${inPlan ? "row-" + esc(id) : ""}">
+    ${box(on, "toggle", `data-id="${esc(id)}"`, s.title)}
+    <div class="step-main">
+      ${inPlan ? `<div class="tag">${dot(s.area)}${esc(where)}</div>` : ""}
+      ${more(key, `<span class="t">${esc(s.title)}</span>`, () => `
+        ${s.detail ? `<p>${esc(s.detail)}</p>` : ""}
+        ${sp ? "" : `${SKILLS[s.skill].say ? `<p>When you've got it, record yourself explaining it for two minutes.</p><button class="btn sm" data-act="focus" data-id="${esc(id)}" data-len="2">Start two minutes</button>` : ""}
+        ${area_("n:" + id, "In my own words", "What did I learn? What still confuses me?")}`}
+        ${inPlan && !on && date === today() ? `<div class="row"><button class="btn sm" data-act="swap" data-id="${esc(id)}">Swap it for something else</button><button class="btn sm quiet" data-act="drop" data-id="${esc(id)}">Not today</button></div>` : ""}`, "plain")}
+      ${inPlan && s.detail && !on ? `<p class="sub">${esc(s.detail)}</p>` : ""}
+    </div>
+    <div class="step-side">
+      ${s.tab ? `<button class="ib" data-act="go" data-v="${s.tab}" aria-label="Open ${esc(s.title)}">${icon("out")}</button>` : u ? `<a class="ib" href="${u}" target="_blank" rel="noopener" aria-label="Open the resource for ${esc(s.title)}">${icon("out")}</a>` : ""}
+      ${inPlan && !on && date === today() ? `<button class="ib" data-act="focus" data-id="${esc(id)}" aria-label="Start a timer for ${esc(s.title)}">${icon("play")}</button>` : ""}
+    </div></li>`;
+}
+
+/* ---------- Today ---------- */
+function vToday() {
+  const t = today(), st = startDate(), early = t < st, date = early ? st : t, p = plan(date), shown = p.items;
+  const left = shown.filter(i => !isDone(i, date)), n = shown.length - left.length, h = new Date().getHours();
+  const hello = h < 4 ? "Still up" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const aOf = i => (i[0] === "@" ? SPECIAL[i.slice(1)] : STEP[i]).area, sun = i => i[0] === "@" && aOf(i) === "other", groups = [["Study", i => !sun(i) && aOf(i) !== "proj"], ["Build", i => aOf(i) === "proj"], ["Look back and catch up", sun]];
+  const mine = Store.all("task:").filter(x => !x.done || x.done === t).sort((a, b) => a.c - b.c);
+  const list = groups.map(([name, f]) => { const g = shown.filter(f); return g.length ? `<section class="card"><h2>${name} <small>${g.filter(i => isDone(i, date)).length} of ${g.length}</small></h2><ul class="steps">${g.map(i => stepRow(i, date, true)).join("")}</ul></section>` : ""; }).join("");
+  const own = `<section class="card"><h2>My own list</h2>${mine.length ? `<ul class="steps">${mine.map(x => `<li class="step${x.done ? " did" : ""}">${box(!!x.done, "task", `data-key="${esc(x.key)}"`, x.text)}<div class="step-main"><span class="t">${esc(x.text)}</span></div><div class="step-side"><button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.text)}">${icon("x")}</button></div></li>`).join("")}</ul>` : empty("Anything else on your mind? Put it here so you can stop holding it in your head.")}
+    <form class="inline" data-form="task"><input name="text" required maxlength="200" placeholder="Add something" aria-label="Add something to your list"><button class="btn">Add</button></form></section>`;
+
+  if (early) {
+    const d = daysBetween(t, st);
+    return `<header class="hero"><p class="over">${nice(t)}</p><h1>${hello}, Arzoo</h1><p class="big">${plural(d, "day")} until Day 1</p>
+      <p>You start on ${nice(st)}, with a full day. Nothing to do until then.</p>
+      <button class="btn light" data-act="startnow">Start today instead</button></header>
+      <section class="card"><h2>Get ready <small>only if you feel like it</small></h2><ul class="steps">${PREP.map(([x, u], i) => `<li class="step${Store.get("prep:" + i) ? " did" : ""}">${box(!!Store.get("prep:" + i), "flag", `data-key="prep:${i}"`, x)}<div class="step-main"><span class="t">${esc(x)}</span></div><div class="step-side">${u ? `<a class="ib" href="${link(u)}" target="_blank" rel="noopener" aria-label="Open the link for: ${esc(x)}">${icon("out")}</a>` : ""}</div></li>`).join("")}</ul></section>
+      ${own}<h2 class="between">A look at Day 1</h2><div class="preview">${list}</div>`;
   }
-  return null;
+  const all = n === shown.length && n > 0;
+  const mins = shown.filter(i => isDone(i, date)).reduce((a, i) => a + ((i[0] === "@" ? Store.get(spKey(date, i.slice(1))) : doneRec(i)).m || 0), 0);
+  return `<header class="hero"><p class="over">${nice(t)} · Day ${daysBetween(st, t) + 1}</p><h1>${hello}, Arzoo</h1>
+    <p class="big">${all ? "That's everything. Well done." : n ? `${n} done, ${left.length} to go` : `${plural(shown.length, "thing")} today, in any order`}</p>
+    <div class="bar" role="img" aria-label="${n} of ${shown.length} done"><i style="width:${shown.length ? 100 * n / shown.length : 0}%"></i></div>
+    <div class="row">${left.length ? `<button class="btn light" data-act="pick">${icon("dice")} Pick one for me</button>` : ""}${mins ? `<span class="soft">${hrs(mins)} hours so far</span>` : ""}</div></header>
+    <div class="sizes" role="radiogroup" aria-label="How much have you got today?">${Object.entries(SIZES).map(([k, s]) => `<button role="radio" aria-checked="${p.size === k}" class="${p.size === k ? "on" : ""}" data-act="size" data-s="${k}"><b>${s.name}</b><span>${s.hint}</span></button>`).join("")}</div>
+    <div class="cols"><div>${list}
+      <form class="inline more-form" data-form="more"><select name="lane" aria-label="Add one more from">${Object.entries(LANES).filter(([k]) => activeSkill(k)).map(([k]) => `<option value="${k}">${esc(SKILLS[activeSkill(k)].name)}</option>`).join("")}</select><button class="btn">Add one more</button></form></div>
+    <div>${own}
+      <section class="card"><h2>Look after yourself</h2><ul class="steps">${[["move", "Move for an hour"], ["me", "Two hours that are just mine"]].map(([k, x]) => `<li class="step${Store.get(k + ":" + t) ? " did" : ""}">${box(!!Store.get(k + ":" + t), "flag", `data-key="${k}:${t}"`, x)}<div class="step-main"><span class="t">${x}</span></div></li>`).join("")}</ul></section></div></div>`;
 }
 
-function findDayPlan(dayNum) {
-  for (const phase of STATE.roadmap) {
-    for (const w of phase.weeks) {
-      if (!w.dailyPlan) continue;
-      const found = w.dailyPlan.find(d => d.d === dayNum);
-      if (found) return { week: w, plan: found };
-    }
+/* ---------- Skills ---------- */
+function skillBody(s) {
+  const t = today(), left = s.ids.filter(i => !doneRec(i)), did = s.ids.filter(doneRec), k = Store.get("sk:" + s.id) || {}, lane = s.id === "gre" || SKILLS[s.id].track === "proj" ? "" : LANE_OF[s.id];
+  const own = Store.all("res:").filter(r => r.skill === s.id), rows = a => `<ul class="steps">${a.map(i => stepRow(i, t, false)).join("")}</ul>`;
+  return `<p class="goal"><b>You're there when:</b> ${esc(s.goal)}</p>
+    <h4>Learn from</h4><ul class="res">${s.res.map(([kind, name, u, why]) => `<li><span class="kind">${esc(kind)}</span><a href="${link(u)}" target="_blank" rel="noopener">${esc(name)}</a>${why ? `<span class="why">${esc(why)}</span>` : ""}</li>`).join("")}
+      ${own.map(r => `<li><span class="kind">Mine</span>${link(r.url) ? `<a href="${link(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}<button class="ib" data-act="del" data-key="${esc(r.key)}" aria-label="Remove ${esc(r.name)}">${icon("x")}</button></li>`).join("")}</ul>
+    ${more("addres-" + s.id, "Add a resource I found", () => `<form class="stack" data-form="res" data-skill="${s.id}"><input name="name" required maxlength="120" placeholder="Name" aria-label="Name"><input name="url" type="url" placeholder="Link (https://…)" aria-label="Link"><button class="btn">Add it</button></form>`)}
+    <h4>${left.length ? "Next steps" : "All steps finished"}</h4>${rows(left.slice(0, 6))}
+    ${left.length > 6 ? more("later-" + s.id, `Later (${left.length - 6})`, () => rows(left.slice(6))) : ""}
+    ${did.length ? more("fin-" + s.id, `Finished (${did.length})`, () => rows(did)) : ""}
+    <h4>How well do I know it?</h4><div class="levels" role="radiogroup" aria-label="My level in ${esc(s.name)}">${["New", "Heard of it", "Can follow", "Can do", "Can explain", "Can teach"].map((x, i) => `<button role="radio" aria-checked="${(k.level || 0) === i}" class="${(k.level || 0) === i ? "on" : ""}" data-act="level" data-s="${s.id}" data-n="${i}">${x}</button>`).join("")}</div>
+    <div class="proof"><span>A skill is finished when:</span>${[["built", "I built something with it"], ["said", "I explained it out loud"]].map(([f, x]) => `<div class="tick">${box(!!k[f], "proof", `data-s="${s.id}" data-f="${f}"`, x)}<span>${x}</span></div>`).join("")}</div>
+    ${area_("skn:" + s.id, "My notes", "Ideas, questions, things to look up")}
+    ${lane && left.length && activeSkill(lane) !== s.id ? `<button class="btn sm" data-act="pin" data-s="${s.id}">Put this skill next in my daily list</button>` : ""}`;
+}
+function skillCard(id, open) {
+  const s = SKILLS[id], p = progress(s), k = Store.get("sk:" + id) || {}, fin = p.n === p.all && k.built && k.said, key = "skill-" + id;
+  if (open && !openD.has("seen-" + key)) { openD.add("seen-" + key); openD.add(key); }
+  return `<section class="card skill">${more(key, `<span class="sk-name">${dot(LANES[LANE_OF[id]].area)}${esc(s.name)}</span><span class="sk-n">${fin ? "Finished" : `${p.n} of ${p.all}`}</span><span class="bar thin c${AREAS[LANES[LANE_OF[id]].area].slot}"><i style="width:${p.pct}%"></i></span>`, () => skillBody(s), "sk")}</section>`;
+}
+function vSkills() {
+  const tr = ["apps", "ml", "infra", "data", "dsa", "robot"], now = [...new Set(Object.keys(LANES).map(activeSkill))];
+  const learnt = Object.values(SKILLS).filter(s => tr.includes(s.track)), dn = learnt.reduce((a, s) => a + progress(s).n, 0);
+  return `<header class="top"><h1>AI Skills</h1><p>Six tracks. One skill at a time in each, and the next one opens when you finish. ${dn ? `<b>${plural(dn, "step")} finished.</b>` : ""}</p></header>
+    <div class="chips" role="group" aria-label="Show a track"><button class="${area === "all" ? "on" : ""}" data-act="area" data-a="all">All</button>${tr.map(a => `<button class="${area === a ? "on" : ""}" data-act="area" data-a="${a}">${dot(a)}${AREAS[a].name}</button>`).join("")}</div>
+    ${tr.filter(a => area === "all" || a === area).map(a => {
+      const ids = Object.entries(LANES).filter(([, l]) => l.area === a).flatMap(([l]) => laneSkills(l)), cur = ids.filter(i => now.includes(i)), rest = ids.filter(i => !now.includes(i) && progress(SKILLS[i]).pct < 100), old = ids.filter(i => progress(SKILLS[i]).pct === 100);
+      return `<div class="track"><h2>${dot(a)}${AREAS[a].name}</h2>${cur.length ? `<h3>Now</h3>${cur.map(i => skillCard(i)).join("")}` : ""}${rest.length ? `<h3>Next</h3>${rest.map(i => skillCard(i)).join("")}` : ""}${old.length ? `<h3>Steps finished</h3>${old.map(i => skillCard(i)).join("")}` : ""}</div>`;
+    }).join("")}`;
+}
+
+/* ---------- GRE ---------- */
+function vGre() {
+  const words = Store.all("word:").sort((a, b) => b.c - a.c), hard = words.filter(w => !w.ok), miss = Store.all("miss:").sort((a, b) => b.c - a.c), open = miss.filter(m => !m.ok), sc = Store.all("score:").sort((a, b) => b.d.localeCompare(a.d));
+  const n = Store.all("words:").reduce((a, x) => a + (x.n || 0), 0), q = flash && hard.find(w => w.key === flash.key);
+  return `<header class="top"><h1>GRE</h1><p>One block a day. Basics first, mock tests later.</p></header>${skillCard("gre", true)}
+    <div class="cols"><section class="card"><h2>Words <small>${n} learned</small></h2>
+      <div class="row"><button class="btn" data-act="words" data-n="10">I learned 10 words</button>${n ? `<button class="btn quiet" data-act="words" data-n="-10">Undo 10</button>` : ""}</div>
+      <h4>Words that won't stick</h4>
+      ${q ? `<div class="flash"><b>${esc(q.w)}</b>${flash.show ? `<p>${esc(q.m)}</p><div class="row"><button class="btn" data-act="knew" data-key="${esc(q.key)}">I knew it</button><button class="btn quiet" data-act="quiz">Show me another</button></div>` : `<button class="btn" data-act="reveal">Show the meaning</button>`}</div>` : hard.length ? `<button class="btn" data-act="quiz">Quiz me on ${plural(hard.length, "word")}</button>` : ""}
+      <form class="stack" data-form="word"><input name="w" required maxlength="60" placeholder="Word" aria-label="Word"><input name="m" required maxlength="200" placeholder="Meaning, in your own words" aria-label="Meaning"><button class="btn">Save the word</button></form>
+      ${words.length ? more("words", `All saved words (${words.length})`, () => `<ul class="plainlist">${words.map(w => `<li><b>${esc(w.w)}</b> ${esc(w.m)} <button class="ib" data-act="del" data-key="${esc(w.key)}" aria-label="Remove ${esc(w.w)}">${icon("x")}</button></li>`).join("")}</ul>`) : ""}</section>
+    <section class="card"><h2>Mistakes to redo <small>${open.length}</small></h2>${open.length ? `<ul class="steps">${open.map(m => `<li class="step">${box(false, "fixed", `data-key="${esc(m.key)}"`, "Got it right: " + m.q)}<div class="step-main"><span class="t">${esc(m.q)}</span><p class="sub">${esc(m.why)}</p></div><div class="step-side"><button class="ib" data-act="del" data-key="${esc(m.key)}" aria-label="Remove this mistake">${icon("x")}</button></div></li>`).join("")}</ul>` : empty("When you get one wrong, save it here. Redoing mistakes is the fastest way to improve.")}
+      <form class="stack" data-form="miss"><input name="q" required maxlength="300" placeholder="Which question?" aria-label="Which question?"><input name="why" required maxlength="300" placeholder="Why did I get it wrong?" aria-label="Why did I get it wrong?"><button class="btn">Save the mistake</button></form>
+      ${miss.length > open.length ? `<p class="soft">${plural(miss.length - open.length, "mistake")} fixed so far.</p>` : ""}
+      <h2>Practice scores</h2>${sc.length ? `<ul class="plainlist">${sc.map(x => `<li><b>${nice(x.d, { day: "numeric", month: "short", year: "numeric" })}</b> Maths ${esc(x.q)}, verbal ${esc(x.v)} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this score">${icon("x")}</button></li>`).join("")}</ul>` : empty("Leave this empty for now. There's no mock test in January.")}
+      ${more("addscore", "Add a score", () => `<form class="stack" data-form="score"><input name="d" type="date" required value="${today()}" aria-label="Date"><input name="q" type="number" min="130" max="170" required placeholder="Maths (130–170)" aria-label="Maths score"><input name="v" type="number" min="130" max="170" required placeholder="Verbal (130–170)" aria-label="Verbal score"><button class="btn">Save the score</button></form>`)}</section></div>`;
+}
+
+/* ---------- Projects ---------- */
+const PF = [["name", "Name", "text", 1], ["what", "What does it do, in one sentence?", "text", 1], ["status", "Where is it?", ["Idea", "Building", "Live", "Paused"]], ["repo", "Code link", "url"], ["live", "Live link", "url"], ["how", "How does it work?", "area"], ["hard", "What was hard, and how did I fix it?", "area"], ["next", "What would I improve?", "area"]];
+const CF = [["name", "College or programme", "text", 1], ["country", "Country", "text"], ["status", "How do I feel about it?", ["Curious", "Shortlist", "Applying", "No"]], ["test", "Tests it asks for", "text"], ["when", "When applications close", "text"], ["cost", "Rough cost", "text"], ["link", "Link", "url"], ["notes", "What I found out", "area"]];
+function recForm(kind, F, r, btn) {
+  return `<form class="stack" data-form="${kind}" ${r ? `data-key="${esc(r.key)}"` : ""}>${F.map(([n, l, t, req]) => `<label class="field"><span>${l}</span>${Array.isArray(t) ? `<select name="${n}">${t.map(o => `<option ${r && r[n] === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : t === "area" ? `<textarea name="${n}" rows="2">${esc(r ? r[n] : "")}</textarea>` : `<input name="${n}" type="${t}" ${req ? "required" : ""} value="${esc(r ? r[n] : "")}">`}</label>`).join("")}<div class="row"><button class="btn">${btn}</button>${r ? `<button type="button" class="btn quiet" data-act="edit" data-key="">Cancel</button>` : ""}</div></form>`;
+}
+function recCard(r, F, kind) {
+  if (editing === r.key) return `<div class="rec">${recForm(kind, F, r, "Save changes")}</div>`;
+  return `<div class="rec"><div class="rec-h"><b>${esc(r.name)}</b><span class="pill">${esc(r.status)}</span></div>${F.filter(([n]) => !["name", "status"].includes(n) && r[n]).map(([n, l, t]) => `<p><span class="lab">${l}</span> ${t === "url" ? (link(r[n]) ? `<a href="${link(r[n])}" target="_blank" rel="noopener">Open</a>` : esc(r[n])) : esc(r[n]).replace(/\n/g, "<br>")}</p>`).join("")}<div class="row"><button class="btn sm quiet" data-act="edit" data-key="${esc(r.key)}">Edit</button><button class="btn sm quiet" data-act="del" data-key="${esc(r.key)}">Remove</button></div></div>`;
+}
+function vProjects() {
+  const pr = Store.all("proj:").sort((a, b) => b.c - a.c), lg = Store.all("log:").sort((a, b) => b.c - a.c);
+  return `<header class="top"><h1>Projects</h1><p>Things you built and can explain. This is what you show people.</p></header><h2 class="between">Main project</h2>${skillCard("nova", true)}${skillCard("experiments")}
+    <div class="cols"><section class="card"><h2>My projects</h2>${pr.length ? pr.map(r => recCard(r, PF, "proj")).join("") : empty("Add anything you've made, even if it's small. Filling in the last three boxes is interview practice.")}
+      ${more("addproj", "Add a project", () => recForm("proj", PF, null, "Add project"))}</section>
+    <section class="card"><h2>Work log</h2><p class="soft">What you did at work and what changed because of it. Keep confidential details out. It's saved privately on your devices.</p>
+      <form class="stack" data-form="log"><textarea name="text" rows="2" required placeholder="What did I do, and why did it matter?" aria-label="What did I do, and why did it matter?"></textarea><button class="btn">Save</button></form>
+      ${lg.length ? `<ul class="plainlist">${lg.slice(0, openD.has("logall") ? 999 : 12).map(x => `<li><b>${nice(x.d, { day: "numeric", month: "short" })}</b> ${esc(x.text)} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this entry">${icon("x")}</button></li>`).join("")}</ul>${lg.length > 12 ? more("logall", "Show everything", () => "") : ""}` : ""}</section></div>`;
+}
+
+/* ---------- Master's ---------- */
+function vMasters() {
+  const c = Store.all("col:").sort((a, b) => b.c - a.c);
+  return `<header class="top"><h1>Master's</h1><p>You're still looking around, so there are no deadlines here. An hour on Sundays is plenty.</p></header>
+    <div class="cols"><section class="card"><h2>Places I'm looking at</h2>${c.length ? c.map(r => recCard(r, CF, "col")).join("") : empty("Heard of a country or college you like? Save it here before you forget it.")}
+      ${more("addcol", "Add a place", () => recForm("col", CF, null, "Add place"))}</section>
+    <div><section class="card"><h2>What do I want?</h2>${MASTERS_Q.map(([k, q]) => area_("mq:" + k, q, "", 2)).join("")}</section>
+    <section class="card"><h2>Good to have ready</h2><ul class="steps">${COLLECT.map((x, i) => `<li class="step${Store.get("collect:" + i) ? " did" : ""}">${box(!!Store.get("collect:" + i), "flag", `data-key="collect:${i}"`, x)}<div class="step-main"><span class="t">${esc(x)}</span></div></li>`).join("")}</ul></section></div></div>`;
+}
+
+/* ---------- Progress ---------- */
+function vProgress() {
+  const t = today(), by = totals(), wk = monday(t), days = [...Array(7)].map((_, i) => shift(wk, i)), sum = {}; let total = 0;
+  days.forEach(d => by[d] && Object.entries(by[d]).forEach(([a, m]) => a === "all" ? total += m : sum[a] = (sum[a] || 0) + m));
+  const rows = Object.keys(AREAS).filter(a => sum[a]), max = Math.max(1, ...rows.map(a => sum[a])), steps = Store.all("done:").filter(x => STEP[x.key.slice(5)]), shown = Object.keys(by).length;
+  const weeks = [...Array(8)].map((_, i) => shift(wk, -7 * (7 - i))).map(w => ({ w, m: [...Array(7)].reduce((a, _, i) => a + ((by[shift(w, i)] || {}).all || 0), 0) })), wmax = Math.max(60, ...weeks.map(x => x.m));
+  const cells = [...Array(84)].map((_, i) => shift(wk, i - 77)), lv = m => !m ? 0 : m < 90 ? 1 : m < 240 ? 2 : m < 420 ? 3 : 4;
+  const recent = steps.sort((a, b) => Store.d[b.key][1] - Store.d[a.key][1]).slice(0, 12), imp = Store.get("imported"), rk = "rev:" + wk, sd = d => nice(d, { day: "numeric", month: "short" });
+  const notes = Store.all("note:").sort((a, b) => (b.d || "").localeCompare(a.d || ""));
+  return `<header class="top"><h1>Progress</h1><p>Look how much you've done.</p></header>
+    <div class="tiles"><div><b>${hrs(total)}</b><span>hours this week</span></div><div><b>${steps.length}</b><span>steps finished</span></div><div><b>${shown}</b><span>days you showed up</span></div></div>
+    <div class="cols"><section class="card"><h2>This week by area</h2>${rows.length ? `<div class="hb">${rows.map(a => `<div class="hb-r" tabindex="0" data-tip="${esc(AREAS[a].name)}: ${hrs(sum[a])} hours"><span>${AREAS[a].name}</span><div><i class="c${AREAS[a].slot}" style="width:${100 * sum[a] / max}%"></i></div><b>${hrs(sum[a])} h</b></div>`).join("")}</div>` : empty("Tick something off and it shows up here.")}
+      ${more("addmins", "Add time I forgot to log", () => `<form class="stack" data-form="mins"><input name="d" type="date" required max="${t}" value="${t}" aria-label="Date"><select name="a" aria-label="Area">${Object.entries(AREAS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select><input name="m" type="number" min="5" max="900" step="5" required placeholder="Minutes" aria-label="Minutes"><button class="btn">Add time</button></form>`)}</section>
+    <section class="card"><h2>Hours each week</h2><div class="vb">${weeks.map((x, i) => `<div tabindex="0" data-tip="Week of ${sd(x.w)}: ${hrs(x.m)} hours"><b>${i === 7 || (x.m && x.m === wmax) ? hrs(x.m) : ""}</b><i style="height:${x.m ? Math.max(3, 100 * x.m / wmax) : 0}%"></i><span>${i % 2 ? sd(x.w) : ""}</span></div>`).join("")}</div>
+      ${more("wktable", "See it as a table", () => `<table><tr><th>Week of</th><th>Hours</th></tr>${weeks.map(x => `<tr><td>${sd(x.w)}</td><td>${hrs(x.m)}</td></tr>`).join("")}</table>`)}</section></div>
+    <section class="card"><h2>Days you showed up <small>last 12 weeks</small></h2><div class="heat">${cells.map(d => d > t ? `<i class="fut"></i>` : `<i class="h${lv((by[d] || {}).all)}" data-tip="${sd(d)}: ${(by[d] || {}).all ? hrs(by[d].all) + " hours" : "a rest day"}"></i>`).join("")}</div><p class="soft key">Less ${[0, 1, 2, 3, 4].map(n => `<i class="h${n}"></i>`).join("")} More. Gaps are fine. Coming back is what counts.</p></section>
+    <div class="cols"><section class="card"><h2>Look back at this week</h2>${area_(rk + ":good", "What went well?", "", 2)}${area_(rk + ":hard", "What was hard, and why?", "", 2)}${area_(rk + ":next", "One thing I want from next week", "", 2)}
+      ${(() => { const old = [...new Set(Store.all("rev:").filter(x => x.text && !x.key.startsWith(rk)).map(x => x.key.split(":")[1]))].sort().reverse(); return old.length ? more("oldrev", `Earlier weeks (${old.length})`, () => old.map(w => `<div class="rec"><b>Week of ${sd(w)}</b>${[["good", "Went well"], ["hard", "Was hard"], ["next", "Wanted next"]].map(([f, l]) => { const x = Store.get(`rev:${w}:${f}`); return x && x.text ? `<p><span class="lab">${l}</span> ${esc(x.text)}</p>` : ""; }).join("")}</div>`).join("")) : ""; })()}</section>
+    <section class="card"><h2>What I've learned lately</h2>${recent.length ? `<ul class="plainlist">${recent.map(x => { const s = STEP[x.key.slice(5)]; return `<li>${dot(s.area)}<b>${esc(s.title)}</b> <span class="soft">${esc(SKILLS[s.skill].name)}, ${sd(x.d)}</span></li>`; }).join("")}</ul>` : empty("Your finished steps appear here.")}</section></div>
+    <section class="card"><h2>Notes</h2><form class="stack" data-form="note"><textarea name="text" rows="2" required placeholder="A thought worth keeping" aria-label="A thought worth keeping"></textarea><button class="btn">Save note</button></form>${notes.length ? more("notes", `All notes (${notes.length})`, () => `<ul class="plainlist">${notes.map(x => `<li>${x.d ? `<b>${sd(x.d)}</b> ` : ""}${esc(x.text).replace(/\n/g, "<br>")} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this note">${icon("x")}</button></li>`).join("")}</ul>`) : ""}
+      ${imp ? `<p class="soft">Brought over from the old site: ${plural(imp.hours, "hour")}, ${plural(imp.notes, "note")} and ${plural(imp.levels, "skill level")}.</p>` : ""}</section>`;
+}
+
+/* ---------- Settings ---------- */
+const SYNC_TEXT = { off: "Off. Your data is only in this browser.", wait: "Connecting…", ok: "On. Your devices match.", offline: "You're offline. It will catch up when you're back.", error: "Couldn't sync just now. Your data is safe here, and it will try again.", full: "The site's storage is full, so this new code can't be added. Your data is safe in this browser.", setup: "Your code is saved, but the site's storage isn't connected yet. Your data is safe in this browser." };
+function vSettings() {
+  const code = Sync.code(), th = (Store.get("set:theme") || {}).v || "light", ol = (Store.get("oldlevels") || {}).list;
+  return `<header class="top"><h1>Settings</h1></header><div class="cols"><section class="card"><h2>Phone and laptop</h2><p class="status s-${Store.status}">${SYNC_TEXT[Store.status]}</p>
+    ${code ? `<p>Type this code on your other device:</p><p class="code">${code}</p><p class="soft">Treat it like a password. Anyone with it can see your data.</p><div class="row"><button class="btn sm" data-act="copy">Copy code</button><button class="btn sm" data-act="syncnow">Sync now</button><button class="btn sm quiet" data-act="codeoff">Turn off on this device</button></div>`
+    : `<p>On your first device, make a code. On the second, type the same code. Everything is scrambled before it leaves your device.</p><button class="btn" data-act="newcode">Make a code</button><form class="stack" data-form="code"><label class="field"><span>I already have a code</span><input name="code" required autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label><button class="btn">Use this code</button></form>`}</section>
+    <section class="card"><h2>Look</h2><div class="chips">${[["light", "Light"], ["dark", "Dark"], ["auto", "Match my device"]].map(([k, x]) => `<button class="${th === k ? "on" : ""}" data-act="theme" data-t="${k}">${x}</button>`).join("")}</div>
+    <h2>Start date</h2><form class="inline" data-form="start"><input name="date" type="date" required value="${startDate()}" aria-label="Start date"><button class="btn">Save</button></form>
+    <h2>Backup</h2><p class="soft">Download a copy now and then, just in case.</p><div class="row"><button class="btn" data-act="export">Download a backup</button><label class="btn quiet">Load a backup<input type="file" accept="application/json,.json" data-file hidden></label></div>${localStorage.getItem(OLD_KEY) ? `<p class="soft">Everything from the old site is still in this browser.</p><button class="btn sm quiet" data-act="exportold">Download the old site's data</button>` : ""}
+    ${ol ? more("oldlv", "My levels on the old site", () => `<ul class="plainlist">${ol.map(x => `<li><b>${esc(x.name)}</b> ${esc(x.level)} out of ${esc(x.target)}</li>`).join("")}</ul>`) : ""}</section></div>`;
+}
+
+/* ---------- drawing ---------- */
+const V = { today: vToday, skills: vSkills, gre: vGre, projects: vProjects, masters: vMasters, progress: vProgress, settings: vSettings };
+let drawnFor = "";
+function draw() {
+  const a = document.activeElement, same = a && $("#main").contains(a) && a.dataset.act ? JSON.stringify(a.dataset) : "";
+  $("#main").innerHTML = V[view](); drawnFor = today();
+  if (same) { const b = [...document.querySelectorAll("#main [data-act]")].find(x => JSON.stringify(x.dataset) === same); if (b) b.focus({ preventScroll: true }); }
+  document.querySelectorAll("[data-nav]").forEach(b => { const on = b.dataset.nav === view; b.classList.toggle("on", on); on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
+  $("#sync").className = "syncdot s-" + Store.status; $("#sync").title = SYNC_TEXT[Store.status];
+  document.title = (VIEWS[view] || "Settings") + " · Arzoo OS";
+  const th = (Store.get("set:theme") || {}).v || "light"; document.documentElement.dataset.theme = th === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : th;
+}
+function go(v) { view = V[v] ? v : "today"; editing = ""; spot = ""; if (location.hash !== "#" + view) history.pushState(null, "", "#" + view); draw(); scrollTo(0, 0); }
+const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $("#main").contains(a); };
+let waiting = false;
+const redraw = () => typing() ? waiting = true : draw();
+
+let toastT;
+function toast(msg, undo) {
+  const el = $("#toast"); el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button class="btn sm light">Undo</button>` : ""}`; el.classList.add("show");
+  if (undo) el.querySelector("button").onclick = () => { undo(); el.classList.remove("show"); draw(); };
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), undo ? 7000 : 3000);
+}
+const YAY = ["Nice.", "Done!", "One more behind you.", "That counts.", "Look at you go.", "Yes!"];
+
+/* ---------- focus timer ---------- */
+const FKEY = "arzooOS_focus"; let F = null, beeped = false;
+try { F = JSON.parse(localStorage.getItem(FKEY)); } catch { }
+const saveF = () => F ? localStorage.setItem(FKEY, JSON.stringify(F)) : localStorage.removeItem(FKEY);
+function focusOn(id, len) { F = { id, len, end: Date.now() + len * 60e3, date: today() >= startDate() ? today() : startDate() }; beeped = false; saveF(); tick(); }
+function beep() { try { const c = new AudioContext(); [0, .25, .5].forEach(t => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(.12, c.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + t + .2); o.connect(g).connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + .2); }); } catch { } }
+let dockSig = "";
+function tick() {
+  const el = $("#dock"); if (!F) { if (dockSig) { el.hidden = true; el.innerHTML = ""; dockSig = ""; document.body.classList.remove("docked"); } return; }
+  const s = F.id[0] === "@" ? SPECIAL[F.id.slice(1)] : STEP[F.id]; if (!s) { F = null; saveF(); return; }
+  const left = F.left != null ? F.left : Math.max(0, F.end - Date.now()), over = left <= 0, sig = [F.id, F.left != null, over, F.len].join();
+  if (sig !== dockSig) {
+    dockSig = sig; el.hidden = false; document.body.classList.add("docked");
+    el.innerHTML = `<div class="dk-t"><b>${esc(s.title)}</b><span>${over ? "Time's up. Did you finish it?" : F.left != null ? "Paused" : "Just this one thing"}</span></div><time></time><div class="row">${over ? `<button class="btn sm light" data-act="fdone">Yes, tick it off</button><button class="btn sm ghost" data-act="fmore">10 more minutes</button>` : `<button class="btn sm light" data-act="fpause">${F.left != null ? "Carry on" : "Pause"}</button>${F.len > 2 ? `<button class="btn sm ghost" data-act="flen">${F.len === 45 ? "Make it 25" : "Make it 45"}</button>` : ""}<button class="btn sm ghost" data-act="fdone">I'm done</button>`}<button class="ib" data-act="fstop" aria-label="Close the timer">${icon("x")}</button></div>`;
   }
-  // No explicit day-by-day entry: fall back to the phase's weekly template
-  // (indexed by weekday), so every day of the plan has a Today's Plan.
-  const phase = STATE.roadmap.find(p => p.range && dayNum >= p.range[0] && dayNum <= p.range[1]);
-  if (phase && phase.dayTemplate) {
-    const t = phase.dayTemplate[planDayDate(dayNum).getDay()];
-    if (t) {
-      const week = phase.weeks.find(w => {
-        const [s, e] = w.days.split("-").map(n => parseInt(n, 10));
-        return dayNum >= s && dayNum <= e;
-      }) || phase.weeks[0];
-      return { week, plan: { d: dayNum, ...t } };
-    }
-  }
-  return null;
+  const sec = Math.ceil(left / 1000); el.querySelector("time").textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  if (over && !beeped) { beeped = true; beep(); }
 }
-function toggleDailyPlanSlot(day, slot) {
-  STATE.dailyPlanDone = STATE.dailyPlanDone || {};
-  const key = `${day}-${slot}`;
-  STATE.dailyPlanDone[key] = !STATE.dailyPlanDone[key];
-  saveState();
-  // Same state feeds the Dashboard card and the Roadmap checklist — refresh
-  // whichever one is actually on screen right now.
-  const activeId = document.querySelector(".view.active")?.id;
-  if (activeId === "view-dashboard") renderDashboard();
-  else if (activeId === "view-roadmap") renderRoadmap();
-}
+setInterval(() => { tick(); if (drawnFor && drawnFor !== today()) redraw(); }, 1000);
 
-function studyStreak() {
-  const days = new Set(STATE.studyLog.map(l => l.date));
-  let streak = 0;
-  let cursor = new Date(todayISO() + "T00:00:00");
-  while (true) {
-    const iso = cursor.toISOString().slice(0, 10);
-    if (days.has(iso)) { streak++; cursor.setDate(cursor.getDate() - 1); }
-    else break;
-  }
-  return streak;
-}
-
-const PLAN_SLOTS = [
-  { key: "morning", label: "Morning (8:30-9:30)", icon: "fa-feather", color: "var(--series-4)" },
-  { key: "daytime", label: "Day block (9:30-18:00)", icon: "fa-shuffle", color: "var(--series-2)" },
-  { key: "deep1", label: "Deep work 1 (19:30-21:30)", icon: "fa-bolt", color: "var(--series-1)" },
-  { key: "deep2", label: "Deep work 2 (21:45-23:15)", icon: "fa-bolt", color: "var(--series-1)" },
-  { key: "deep3", label: "Light block (23:30-00:15)", icon: "fa-layer-group", color: "var(--series-4)" },
-  { key: "night", label: "Night (00:15-00:30)", icon: "fa-moon", color: "var(--series-7)" }
-];
-function renderTodayPlanCard(day, plan) {
-  STATE.dailyPlanDone = STATE.dailyPlanDone || {};
-  const isBufferDay = plan.daytime.includes("CATCH-UP") || plan.daytime.includes("BUFFER");
-  const doneCount = PLAN_SLOTS.filter(s => plan[s.key] !== "—" && STATE.dailyPlanDone[`${day}-${s.key}`]).length;
-  const activeSlots = PLAN_SLOTS.filter(s => plan[s.key] && plan[s.key] !== "—");
-  return `
-    <div class="card mb-16" style="border-color:var(--series-1);">
-      <div class="card-title-row">
-        <h3><i class="fa-solid fa-calendar-day"></i>&nbsp; Today's plan — Day ${day} · ${fmtPlanDay(day)}${isBufferDay ? " (buffer day)" : ""}</h3>
-        <span class="muted">${doneCount}/${activeSlots.length} done</span>
-      </div>
-      ${activeSlots.map(s => {
-        const key = `${day}-${s.key}`;
-        const checked = !!STATE.dailyPlanDone[key];
-        return `
-        <label class="task-row ${checked ? "done" : ""}" style="align-items:flex-start; cursor:pointer;">
-          <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleDailyPlanSlot(${day}, '${s.key}')" style="margin-top:4px;" />
-          <span>
-            <span class="badge" style="background:color-mix(in srgb, ${s.color} 18%, transparent); color:${s.color}; margin-right:6px;"><i class="fa-solid ${s.icon}"></i>${s.label}</span>
-            <span>${escapeHtml(plan[s.key])}</span>
-          </span>
-        </label>`;
-      }).join("")}
-    </div>
-  `;
-}
-// Shared by the Roadmap's day-by-day view and the Dashboard's Today's Plan
-// card — same PLAN_SLOTS, same STATE.dailyPlanDone keys, so checking a box
-// in either place is the same action, not two separate trackers to keep in sync.
-function renderDayChecklist(dp, currentDay, firstRenderThisSession) {
-  STATE.dailyPlanDone = STATE.dailyPlanDone || {};
-  const isToday = dp.d === currentDay;
-  const isBuffer = (dp.daytime || "").includes("CATCH-UP") || (dp.daytime || "").includes("BUFFER");
-  const activeSlots = PLAN_SLOTS.filter(s => dp[s.key] && dp[s.key] !== "—");
-  const doneCount = activeSlots.filter(s => STATE.dailyPlanDone[`${dp.d}-${s.key}`]).length;
-  const bodyId = `dayplan-${dp.d}`;
-  if (firstRenderThisSession && isToday && roadmapOpenIds) roadmapOpenIds.add(bodyId);
-  const isOpen = roadmapOpenIds && roadmapOpenIds.has(bodyId);
-  return `
-    <div class="week-block" style="margin-bottom:6px; ${isToday ? "border-color:var(--series-1);" : ""}">
-      <div class="week-header" onclick="toggleWeekOpen('${bodyId}')" style="padding:9px 12px;">
-        <div class="flex gap-8">
-          <span class="wtitle" style="font-size:12.5px;">Day ${dp.d} · ${fmtPlanDay(dp.d)}${isBuffer ? " · buffer" : ""}</span>
-          ${isToday ? '<span class="badge badge-good">today</span>' : ""}
-        </div>
-        <div class="flex gap-10">
-          <span class="wdays">${doneCount}/${activeSlots.length}</span>
-          <i class="fa-solid fa-chevron-down" style="font-size:11px;"></i>
-        </div>
-      </div>
-      <div class="week-body ${isOpen ? "open" : ""}" id="${bodyId}" style="padding:4px 12px 10px;">
-        ${activeSlots.map(s => {
-          const key = `${dp.d}-${s.key}`;
-          const checked = !!STATE.dailyPlanDone[key];
-          return `<label class="task-row ${checked ? "done" : ""}" style="align-items:flex-start; cursor:pointer;">
-            <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleDailyPlanSlot(${dp.d}, '${s.key}')" style="margin-top:4px;" />
-            <span style="font-size:12.5px;"><b style="color:${s.color};">${s.label.split(" (")[0]}:</b> ${escapeHtml(dp[s.key])}</span>
-          </label>`;
-        }).join("")}
-      </div>
-    </div>
-  `;
-}
-function renderDashboard() {
-  const day = currentPlanDay();
-  const pct = Math.min(100, Math.round((day / TOTAL_PLAN_DAYS) * 100));
-  const cw = findCurrentWeek();
-  const avgSkill = (STATE.skills.reduce((a, s) => a + s.level, 0) / STATE.skills.length).toFixed(1);
-  const examHours = STATE.studyLog.reduce((a, l) => a + (l.hours.exams || 0), 0);
-  const weak = weakSkills().sort((a, b) => a.level - b.level).slice(0, 3);
-  const streak = studyStreak();
-  const upcomingMilestone = STATE.milestones.find(m => m.status !== "passed" && m.status !== "failed" && m.dueDay >= day) || STATE.milestones[STATE.milestones.length - 1];
-
-  const li = levelInfo();
-  const loggedToday = STATE.studyLog.some(l => l.date === todayISO());
-  const todayPlan = findDayPlan(day);
-
-  const el = document.getElementById("view-dashboard");
-  el.innerHTML = `
-    ${todayPlan ? renderTodayPlanCard(day, todayPlan.plan) : ""}
-    ${dlDashboardCard()}
-    ${!loggedToday ? `
-    <div class="card nudge-card mb-16">
-      <div class="flex-between">
-        <div>
-          <b style="font-size:13.5px;">Nothing logged today yet.</b>
-          <p style="font-size:12.5px; margin-top:2px;">Streak is at ${streak}. A zero today breaks it — that's the whole mechanic, no exceptions for "basically did stuff."</p>
-        </div>
-        <button class="btn btn-primary btn-sm" onclick="goToView('studylog')">Log now</button>
-      </div>
-    </div>` : ""}
-
-    <div class="card level-card mb-16">
-      <div class="level-badge">${li.level}</div>
-      <div class="level-info">
-        <div class="title">Level ${li.level}: ${escapeHtml(li.title)}</div>
-        <div class="xp">${li.xp} XP ${li.next ? `· ${li.next - li.xp} to next level` : ""}</div>
-        <div class="xp-bar"><span style="width:${li.pct}%"></span></div>
-        ${STATE.achievements.length ? `<div class="badge-row">${STATE.achievements.slice(0, 4).map(a => `<span class="earned-badge"><i class="fa-solid fa-medal"></i>${escapeHtml(a.title)}</span>`).join("")}</div>` : ""}
-      </div>
-    </div>
-
-    <div class="grid grid-4 mb-16">
-      <div class="card stat-tile">
-        <div class="value">${day} <small style="font-size:14px;color:var(--text-muted)">/ ${TOTAL_PLAN_DAYS}</small></div>
-        <div class="label">Day of plan</div>
-        <div class="meter mt-16"><span style="width:${pct}%"></span></div>
-      </div>
-      <div class="card stat-tile">
-        <div class="value">${avgSkill}<small style="font-size:14px;color:var(--text-muted)">/6</small></div>
-        <div class="label">Average skill level</div>
-        <div class="delta flat"><i class="fa-solid fa-arrow-right"></i> across ${STATE.skills.length} tracked domains</div>
-      </div>
-      <div class="card stat-tile">
-        <div class="value">${streak}</div>
-        <div class="label">Day study streak</div>
-        <div class="delta ${streak > 0 ? "good" : "flat"}"><i class="fa-solid fa-fire"></i> ${streak > 0 ? "keep it going" : "log today to start one"}</div>
-      </div>
-      <div class="card stat-tile">
-        <div class="value">${Math.round(examHours * 10) / 10}h</div>
-        <div class="label">Exam-prep hours logged</div>
-        <div class="delta flat"><i class="fa-solid fa-pen-to-square"></i> GRE · IELTS · dMAT</div>
-      </div>
-    </div>
-
-    <div class="grid grid-3 mb-16">
-      <div class="card" style="grid-column: span 2;">
-        <div class="card-title-row"><h3><i class="fa-solid fa-route"></i>&nbsp; This week</h3></div>
-        ${cw ? `
-          <div class="muted mb-16">${cw.phase.phase}</div>
-          <h4 style="font-size:14.5px;">${cw.week.title}</h4>
-          <ul style="margin:8px 0 0 18px; padding:0; font-size:13px; color:var(--text-secondary);">
-            ${cw.week.tasks.slice(0, 4).map(t => `<li style="margin-bottom:6px;">${escapeHtml(t)}</li>`).join("")}
-          </ul>
-          <button class="btn btn-sm mt-16" onclick="goToView('roadmap')">Open full roadmap <i class="fa-solid fa-arrow-right"></i></button>
-        ` : `<div class="empty-state"><i class="fa-solid fa-flag-checkered"></i>Plan window complete — check Milestones for what's next.</div>`}
-      </div>
-      <div class="card">
-        <div class="card-title-row"><h3><i class="fa-solid fa-flag-checkered"></i>&nbsp; Next gate</h3></div>
-        ${upcomingMilestone ? `
-          <h4 style="font-size:14.5px;">${escapeHtml(upcomingMilestone.title)}</h4>
-          <p style="font-size:12.5px;">Due Day ${upcomingMilestone.dueDay}</p>
-          ${statusBadge(upcomingMilestone.status)}
-          <p style="font-size:12px; margin-top:10px;">${escapeHtml(upcomingMilestone.criteria)}</p>
-        ` : `<div class="empty-state">No milestones set.</div>`}
-      </div>
-    </div>
-
-    <div class="grid grid-2">
-      <div class="card">
-        <div class="card-title-row"><h3><i class="fa-solid fa-triangle-exclamation"></i>&nbsp; Weakness detection</h3></div>
-        ${weak.length ? weak.map(s => `
-          <div class="flex-between" style="padding:8px 0; border-bottom:1px solid var(--gridline);">
-            <div>
-              <div style="font-size:13px; font-weight:600;">${escapeHtml(s.name)}</div>
-              <div class="muted">${s.level}/6 — target ${s.target}</div>
-            </div>
-            <span class="badge badge-critical"><i class="fa-solid fa-arrow-trend-down"></i>needs work</span>
-          </div>
-        `).join("") : `<div class="empty-state"><i class="fa-solid fa-thumbs-up"></i>No domain is critically behind right now.</div>`}
-        <button class="btn btn-sm mt-16" onclick="goToView('skills')">Open skill trackers <i class="fa-solid fa-arrow-right"></i></button>
-      </div>
-      <div class="card">
-        <div class="card-title-row"><h3><i class="fa-solid fa-compass"></i>&nbsp; Strategy reference</h3></div>
-        <p style="font-size:12.5px;"><b>Primary:</b> ${escapeHtml(STATE.strategy.primary)}</p>
-        <p style="font-size:12.5px;"><b>Secondary:</b> ${escapeHtml(STATE.strategy.secondary)}</p>
-        <p style="font-size:12.5px;"><b>Aggressive parallel:</b> ${escapeHtml(STATE.strategy.aggressiveParallel)}</p>
-        <p style="font-size:12.5px;"><b>Option:</b> ${escapeHtml(STATE.strategy.option)}</p>
-        <p style="font-size:11.5px; margin-top:10px;">${escapeHtml(STATE.strategy.notes)}</p>
-      </div>
-    </div>
-  `;
-}
-
-/* ============================================================
-   90-DAY MASTER SHEET
-   (the digital replacement for a printable master sheet — one
-   consolidated view of weeks, milestones, and the skill matrix.
-   A native browser print (Ctrl/Cmd+P) works fine on this page if
-   a physical copy is ever wanted, no dedicated print stylesheet.)
-   ============================================================ */
-function renderMasterSheet() {
-  const day = currentPlanDay();
-  const el = document.getElementById("view-mastersheet");
-
-  let weekRows = "";
-  STATE.roadmap.forEach((phase, pIdx) => {
-    phase.weeks.forEach((w, wIdx) => {
-      const [start, end] = w.days.split("-").map(n => parseInt(n, 10));
-      const total = w.tasks.length;
-      const done = w.tasks.filter((_, tIdx) => (STATE.roadmapDone || {})[`${pIdx}-${wIdx}-${tIdx}`]).length;
-      const state = done === total && total > 0 ? "done" : (day >= start && day <= end) ? "in-progress" : (day > end) ? "overdue" : "not-started";
-      const badge = state === "done" ? statusBadge("completed") : state === "in-progress" ? statusBadge("in-progress") : state === "overdue" ? statusBadge("failed") : statusBadge("pending");
-      weekRows += `
-        <tr>
-          <td class="muted">${phase.phase.split("—")[0].trim()}</td>
-          <td><b>${escapeHtml(w.title)}</b></td>
-          <td>${w.days} <span class="muted">(${fmtPlanDay(start)}–${fmtPlanDay(end)})</span></td>
-          <td>${done}/${total}</td>
-          <td>${badge}</td>
-        </tr>`;
-    });
-  });
-
-  const milestoneRows = STATE.milestones.map(m => `
-    <tr>
-      <td><b>${escapeHtml(m.title)}</b></td>
-      <td>${m.dueDay}</td>
-      <td>${statusBadge(m.status)}</td>
-      <td class="muted" style="font-size:12px;">${escapeHtml(m.criteria)}</td>
-    </tr>`).join("");
-
-  const skillRows = STATE.skills.map(s => `
-    <tr>
-      <td><b>${escapeHtml(s.name)}</b></td>
-      <td class="muted">${escapeHtml(s.category)}</td>
-      <td>${s.level}/6</td>
-      <td>${s.target}/6</td>
-      <td>${s.level >= s.target ? statusBadge("completed") : s.level >= s.target - 1 ? `<span class="badge badge-warning"><i class="fa-solid fa-minus"></i>close</span>` : `<span class="badge badge-critical"><i class="fa-solid fa-arrow-down"></i>behind</span>`}</td>
-    </tr>`).join("");
-
-  const weeksTotal = STATE.roadmap.reduce((a, p) => a + p.weeks.length, 0);
-  const weeksDone = STATE.roadmap.reduce((a, p) => a + p.weeks.filter((w, wIdx) => {
-    const pIdx = STATE.roadmap.indexOf(p);
-    return w.tasks.every((_, tIdx) => (STATE.roadmapDone || {})[`${pIdx}-${wIdx}-${tIdx}`]);
-  }).length, 0);
-
-  el.innerHTML = `
-    <div class="flex-between mb-16">
-      <p class="muted">Day ${day} of ${TOTAL_PLAN_DAYS} · Plan start ${fmtDate(STATE.meta.startDate)} · Generated ${fmtDate(todayISO())}</p>
-      <button class="btn btn-sm" onclick="window.print()"><i class="fa-solid fa-print"></i> Print this page</button>
-    </div>
-
-    <div class="grid grid-4 mb-16">
-      <div class="card stat-tile"><div class="value">${day}/${TOTAL_PLAN_DAYS}</div><div class="label">Day of plan</div></div>
-      <div class="card stat-tile"><div class="value">${weeksDone}/${weeksTotal}</div><div class="label">Weeks fully complete</div></div>
-      <div class="card stat-tile"><div class="value">${STATE.milestones.filter(m => m.status === "passed").length}/${STATE.milestones.length}</div><div class="label">Gates passed</div></div>
-      <div class="card stat-tile"><div class="value">${(STATE.skills.reduce((a, s) => a + s.level, 0) / STATE.skills.length).toFixed(1)}/6</div><div class="label">Average skill level</div></div>
-    </div>
-
-    <div class="card mb-16">
-      <div class="card-title-row"><h3><i class="fa-solid fa-route"></i>&nbsp; All plan blocks</h3></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Phase</th><th>Week</th><th>Days</th><th>Tasks</th><th>Status</th></tr></thead>
-        <tbody>${weekRows}</tbody>
-      </table></div>
-    </div>
-
-    <div class="card mb-16">
-      <div class="card-title-row"><h3><i class="fa-solid fa-flag-checkered"></i>&nbsp; Go/No-Go gates</h3></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Gate</th><th>Due day</th><th>Status</th><th>Criteria</th></tr></thead>
-        <tbody>${milestoneRows}</tbody>
-      </table></div>
-    </div>
-
-    <div class="card">
-      <div class="card-title-row"><h3><i class="fa-solid fa-brain"></i>&nbsp; Skill matrix snapshot</h3></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Domain</th><th>Category</th><th>Level</th><th>Target</th><th></th></tr></thead>
-        <tbody>${skillRows}</tbody>
-      </table></div>
-    </div>
-  `;
-}
-
-/* ============================================================
-   ROADMAP
-   ============================================================ */
-function toggleTask(phaseIdx, weekIdx, taskIdx) {
-  const key = `${phaseIdx}-${weekIdx}-${taskIdx}`;
-  STATE.roadmapDone = STATE.roadmapDone || {};
-  STATE.roadmapDone[key] = !STATE.roadmapDone[key];
-  saveState();
-  renderRoadmap();
-}
-// Tracks which week/day sections are manually expanded, independent of
-// STATE (this is transient UI state, not saved progress) — so re-rendering
-// after a checkbox click doesn't collapse whatever you had open. Seeded
-// once per page load with sensible defaults (current week, today), then
-// only actual clicks change it.
-let roadmapOpenIds = null;
-function toggleWeekOpen(id) {
-  const el = document.getElementById(id);
-  const nowOpen = !el.classList.contains("open");
-  el.classList.toggle("open", nowOpen);
-  if (!roadmapOpenIds) roadmapOpenIds = new Set();
-  if (nowOpen) roadmapOpenIds.add(id); else roadmapOpenIds.delete(id);
-}
-function renderRoadmap() {
-  STATE.roadmapDone = STATE.roadmapDone || {};
-  const day = currentPlanDay();
-  const firstRenderThisSession = roadmapOpenIds === null;
-  if (firstRenderThisSession) roadmapOpenIds = new Set();
-  const el = document.getElementById("view-roadmap");
-  let html = "";
-  STATE.roadmap.forEach((phase, pIdx) => {
-    html += `<div class="section-title">${escapeHtml(phase.phase)}</div>`;
-    if (phase.dayTemplate) {
-      const tplId = `tpl-${pIdx}`;
-      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      html += `
-        <div class="week-block" style="margin-bottom:8px;">
-          <div class="week-header" onclick="toggleWeekOpen('${tplId}')" style="padding:9px 12px;">
-            <span class="wtitle" style="font-size:12.5px;"><i class="fa-solid fa-repeat"></i>&nbsp; Typical week in this phase — feeds Today's Plan on days without a day-by-day entry</span>
-            <i class="fa-solid fa-chevron-down" style="font-size:11px;"></i>
-          </div>
-          <div class="week-body ${roadmapOpenIds.has(tplId) ? "open" : ""}" id="${tplId}" style="padding:4px 12px 10px;">
-            ${[1, 2, 3, 4, 5, 6, 0].map(i => {
-              const t = phase.dayTemplate[i];
-              return `<div style="font-size:12.5px; padding:6px 0; border-bottom:1px solid var(--gridline);"><b>${dayNames[i]}:</b> ${PLAN_SLOTS.filter(s => t[s.key] && t[s.key] !== "—").map(s => `<span style="color:${s.color};">${s.label.split(" (")[0]}</span> — ${escapeHtml(t[s.key])}`).join(" · ")}</div>`;
-            }).join("")}
-          </div>
-        </div>`;
-    }
-    phase.weeks.forEach((w, wIdx) => {
-      const [start, end] = w.days.split("-").map(n => parseInt(n, 10));
-      const isCurrent = day >= start && day <= end;
-      const total = w.tasks.length;
-      const done = w.tasks.filter((_, tIdx) => STATE.roadmapDone[`${pIdx}-${wIdx}-${tIdx}`]).length;
-      const bodyId = `week-${pIdx}-${wIdx}`;
-      if (firstRenderThisSession && isCurrent) roadmapOpenIds.add(bodyId);
-      html += `
-        <div class="week-block" ${isCurrent ? 'style="border-color:var(--series-1)"' : ""}>
-          <div class="week-header" onclick="toggleWeekOpen('${bodyId}')">
-            <div>
-              <span class="wtitle">${escapeHtml(w.title)}</span>
-              ${isCurrent ? '<span class="badge badge-good" style="margin-left:8px;">current</span>' : ""}
-            </div>
-            <div class="flex gap-10">
-              <span class="wdays">Days ${w.days} · ${fmtPlanDay(start)}–${fmtPlanDay(end)} · ${done}/${total}</span>
-              <i class="fa-solid fa-chevron-down"></i>
-            </div>
-          </div>
-          <div class="week-body ${roadmapOpenIds.has(bodyId) ? "open" : ""}" id="${bodyId}">
-            ${w.tasks.map((t, tIdx) => {
-              const key = `${pIdx}-${wIdx}-${tIdx}`;
-              const checked = !!STATE.roadmapDone[key];
-              return `<div class="task-row ${checked ? "done" : ""}">
-                <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleTask(${pIdx},${wIdx},${tIdx})" id="t-${key}" />
-                <label for="t-${key}">${escapeHtml(t)}</label>
-              </div>`;
-            }).join("")}
-            ${w.resources && w.resources.length ? `
-              <div class="muted mt-16">Resources: ${w.resources.map(rid => {
-                const c = STATE.courses.find(c => c.id === rid);
-                return c ? `<a href="${c.url}" target="_blank" rel="noopener">${escapeHtml(c.name)}</a>` : rid;
-              }).join(", ")}</div>
-            ` : ""}
-            ${w.dailyPlan ? `
-              <div class="mt-16">
-                <div class="muted" style="font-weight:650; margin-bottom:6px;">Day-by-day — check things off here or on the Dashboard, it's the same list either way</div>
-                ${w.dailyPlan.map(dp => renderDayChecklist(dp, day, firstRenderThisSession)).join("")}
-              </div>
-            ` : ""}
-          </div>
-        </div>
-      `;
-    });
-  });
-  el.innerHTML = html;
-}
-
-/* ============================================================
-   TIMETABLE & CALENDAR
-   ============================================================ */
-const TT_TYPE_STYLE = {
-  fixed: { color: "var(--text-muted)", label: "FIXED", icon: "fa-lock" },
-  light: { color: "var(--series-4)", label: "LIGHT", icon: "fa-feather" },
-  flexible: { color: "var(--series-2)", label: "INTERRUPTIBLE", icon: "fa-shuffle" },
-  deep: { color: "var(--series-1)", label: "DEEP WORK", icon: "fa-bolt" }
+/* ---------- actions ---------- */
+const planEdit = f => { const t = today(), p = plan(t); f(p); savePlan(t, p); };
+const ACT = {
+  go: b => go(b.dataset.v),
+  toggle(b) { const id = b.dataset.id, t = today(), was = isDone(id, t); if (view === "today" && t < startDate()) return toast(`These open on ${nice(startDate(), { day: "numeric", month: "long" })}.`); toggle(id, t); if (spot === id) spot = ""; if (!was) { if (F && F.id === id) { F = null; saveF(); tick(); } toast(YAY[Math.floor(Math.random() * YAY.length)], () => toggle(id, t)); } },
+  task(b) { const k = b.dataset.key, v = Store.get(k); if (v) Store.put(k, { ...v, done: v.done ? "" : today() }); },
+  flag(b) { const k = b.dataset.key; Store.get(k) ? Store.del(k) : Store.put(k, { done: true }); },
+  size(b) { const t = today(), p = build(t, b.dataset.s); savePlan(t, p); spot = ""; },
+  pick() { const t = today(), l = plan(t).items.filter(i => !isDone(i, t) && i !== spot); if (!l.length) return; spot = l[Math.floor(Math.random() * l.length)]; draw(); const el = document.getElementById("row-" + spot); if (el) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return true; },
+  swap(b) { const id = b.dataset.id; planEdit(p => { const skip = new Set(p.items), mine = STEP[id] ? STEP[id].lane : "", c = Object.keys(LANES).filter(l => l !== mine).map(l => nextStep(l, skip)).filter(Boolean); if (c.length) p.items[p.items.indexOf(id)] = c[Math.floor(Math.random() * c.length)]; }); },
+  drop(b) { const t = today(), old = plan(t); planEdit(p => { p.items = p.items.filter(i => i !== b.dataset.id); }); toast("Off today's list. It'll come back another day.", () => savePlan(t, old)); },
+  startnow() { const old = startDate(); Store.put("set:start", { date: today() }); toast("Day 1 is today. Let's go.", () => Store.put("set:start", { date: old })); },
+  focus(b) { focusOn(b.dataset.id, +b.dataset.len || 45); },
+  fpause() { if (F.left != null) { F.end = Date.now() + F.left; delete F.left; } else F.left = Math.max(0, F.end - Date.now()); saveF(); tick(); return true; },
+  flen() { const n = F.len === 45 ? 25 : 45, used = F.len * 60e3 - (F.left != null ? F.left : F.end - Date.now()), l = Math.max(60e3, n * 60e3 - used); F.len = n; F.left != null ? F.left = l : F.end = Date.now() + l; saveF(); tick(); return true; },
+  fmore() { F.end = Date.now() + 600e3; delete F.left; beeped = false; saveF(); tick(); return true; },
+  fstop() { F = null; saveF(); tick(); return true; },
+  fdone() { const id = F.id, d = F.date; F = null; saveF(); tick(); if (today() < startDate()) return; if (!isDone(id, d)) toggle(id, d); toast(YAY[0]); },
+  area: b => { area = b.dataset.a; },
+  level(b) { const k = "sk:" + b.dataset.s; Store.put(k, { ...(Store.get(k) || {}), level: +b.dataset.n }); },
+  proof(b) { const k = "sk:" + b.dataset.s, v = Store.get(k) || {}; Store.put(k, { ...v, [b.dataset.f]: !v[b.dataset.f] }); },
+  pin(b) { const s = b.dataset.s; Store.put("pin:" + LANE_OF[s], { skill: s }); toast(`${SKILLS[s].name} is next. You'll see it in new daily lists.`); },
+  del(b) { const k = b.dataset.key, v = Store.get(k); Store.del(k); toast("Removed.", () => Store.put(k, v)); },
+  edit: b => { editing = b.dataset.key; },
+  words(b) { const k = "words:" + today(), n = Math.max(0, ((Store.get(k) || {}).n || 0) + +b.dataset.n); Store.put(k, { n }); },
+  quiz() { const h = Store.all("word:").filter(w => !w.ok), o = h.filter(w => !flash || w.key !== flash.key), l = o.length ? o : h; flash = l.length ? { key: l[Math.floor(Math.random() * l.length)].key } : null; },
+  reveal: () => { flash.show = true; },
+  knew(b) { const v = Store.get(b.dataset.key); Store.put(b.dataset.key, { ...v, ok: true }); flash = null; },
+  fixed(b) { const k = b.dataset.key, v = Store.get(k); Store.put(k, { ...v, ok: true }); toast("Fixed. That one's yours now.", () => Store.put(k, v)); },
+  theme: b => Store.put("set:theme", { v: b.dataset.t }),
+  newcode: () => Sync.setCode(Sync.newCode()),
+  codeoff: () => { Sync.setCode(""); toast("Sync is off here. Your data is still on this device."); },
+  syncnow: () => { Sync.run(); toast("Checking your other devices…"); },
+  copy() { navigator.clipboard.writeText(Sync.code()).then(() => toast("Copied."), () => toast("Couldn't copy. Type it instead.")); return true; },
+  export: () => { download(`arzoo-os-${today()}.json`, JSON.stringify({ app: "arzoo-os", v: 9, data: Store.d })); return true; },
+  exportold: () => { download("arzoo-os-old-site.json", localStorage.getItem(OLD_KEY)); return true; }
 };
-function renderTimetable() {
-  const el = document.getElementById("view-timetable");
-  const monthDays = buildCalendarMonth();
-  el.innerHTML = `
-    <div class="card mb-16">
-      <div class="card-title-row"><h3><i class="fa-solid fa-clock"></i>&nbsp; Your actual daily structure</h3></div>
-      <p class="muted mb-16">Built from your real schedule, not a generic template. Color = what kind of task belongs in each block — matching that matters more than the exact minutes.</p>
-      <div class="table-wrap"><table>
-        <tbody>
-          ${STATE.timetable.map(b => {
-            const s = TT_TYPE_STYLE[b.type] || TT_TYPE_STYLE.light;
-            return `<tr style="border-left:3px solid ${s.color};">
-              <td style="width:120px; color:var(--text-muted); font-variant-numeric:tabular-nums; white-space:nowrap;">${escapeHtml(b.time)}</td>
-              <td style="width:130px;"><span class="badge" style="background:color-mix(in srgb, ${s.color} 18%, transparent); color:${s.color};"><i class="fa-solid ${s.icon}"></i>${s.label}</span></td>
-              <td>
-                <b>${escapeHtml(b.block)}</b>
-                ${b.note ? `<div class="muted" style="font-size:12px; margin-top:2px;">${escapeHtml(b.note)}</div>` : ""}
-              </td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table></div>
-      <p class="muted mt-16">Use the floating focus timer for anything in an INTERRUPTIBLE block — it's built for exactly this: short, resumable, survives getting pulled away mid-session.</p>
-    </div>
-    <div class="card">
-      <div class="card-title-row"><h3><i class="fa-solid fa-calendar-days"></i>&nbsp; This month — study days logged</h3></div>
-      <div class="streak-cal" style="grid-template-columns: repeat(7, 1fr);">
-        ${monthDays.map(d => `<div class="streak-day ${d.hit ? "hit" : ""}" title="${d.date}${d.hit ? " — logged" : ""}"></div>`).join("")}
-      </div>
-      <p class="muted mt-16">Filled = a day with a study-log entry. Log daily hours from Study &amp; Exercise Log.</p>
-      <button class="btn btn-sm mt-16" onclick="goToView('studylog')">Go log today <i class="fa-solid fa-arrow-right"></i></button>
-    </div>
-  `;
-}
-function buildCalendarMonth() {
-  const now = new Date();
-  const y = now.getFullYear(), m = now.getMonth();
-  const first = new Date(y, m, 1);
-  const startPad = first.getDay();
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const logged = new Set(STATE.studyLog.map(l => l.date));
-  const cells = [];
-  for (let i = 0; i < startPad; i++) cells.push({ date: "", hit: false });
-  for (let d = 1; d <= daysInMonth; d++) {
-    const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    cells.push({ date: iso, hit: logged.has(iso) });
-  }
-  return cells;
-}
+function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 
-/* ============================================================
-   MILESTONES
-   ============================================================ */
-function setMilestoneStatus(id, status) {
-  const m = STATE.milestones.find(m => m.id === id);
-  if (!m) return;
-  m.status = status;
-  if (status === "passed") {
-    STATE.achievements.push({ id: uid("a"), date: todayISO(), title: `Passed: ${m.title}`, description: m.criteria });
-  }
-  saveState();
-  renderMilestones();
-  toast("Milestone updated");
-}
-function renderMilestones() {
-  const day = currentPlanDay();
-  const el = document.getElementById("view-milestones");
-  el.innerHTML = `
-    <div class="grid grid-3">
-      ${STATE.milestones.map(m => `
-        <div class="card">
-          <div class="card-title-row"><h3>${escapeHtml(m.title)}</h3>${statusBadge(m.status)}</div>
-          <p class="muted">Due Day ${m.dueDay} ${m.dueDay <= day ? "(reached)" : `(in ${m.dueDay - day} days)`}</p>
-          <p style="font-size:13px;">${escapeHtml(m.criteria)}</p>
-          <div class="flex gap-8 mt-16">
-            <button class="btn btn-sm" onclick="setMilestoneStatus('${m.id}','passed')"><i class="fa-solid fa-check"></i> Pass</button>
-            <button class="btn btn-sm btn-danger" onclick="setMilestoneStatus('${m.id}','failed')"><i class="fa-solid fa-xmark"></i> No-Go</button>
-            <button class="btn btn-sm" onclick="setMilestoneStatus('${m.id}','pending')">Reset</button>
-          </div>
-        </div>
-      `).join("")}
-    </div>
-  `;
-}
+const FORM = {
+  task: f => Store.put("task:" + uid(), { text: f.text, c: Date.now(), done: "" }),
+  more: f => planEdit(p => { const id = nextStep(f.lane, new Set(p.items)); if (id) p.items.push(id); }),
+  res: (f, el) => Store.put("res:" + uid(), { name: f.name, url: f.url, skill: el.dataset.skill }),
+  word: f => Store.put("word:" + uid(), { w: f.w, m: f.m, c: Date.now() }),
+  miss: f => Store.put("miss:" + uid(), { q: f.q, why: f.why, c: Date.now() }),
+  score: f => Store.put("score:" + uid(), { d: f.d, q: +f.q, v: +f.v }),
+  mins: f => Store.put("mins:" + uid(), { d: f.d, a: f.a, m: +f.m }),
+  log: f => Store.put("log:" + uid(), { d: today(), text: f.text, c: Date.now() }),
+  note: f => Store.put("note:" + uid(), { d: today(), text: f.text }),
+  start: f => { Store.put("set:start", { date: f.date }); toast("Start date saved."); },
+  code: f => { const c = Sync.clean(f.code); c ? Sync.setCode(c) : toast("That code doesn't look right. It's 20 letters and numbers."); }
+};
+["proj", "col"].forEach(k => FORM[k] = (f, el) => { const key = el.dataset.key || `${k}:${uid()}`; Store.put(key, { ...f, c: (Store.get(key) || {}).c || Date.now() }); editing = ""; });
 
-/* ============================================================
-   NOTES
-   ============================================================ */
-function openNoteModal(id) {
-  const n = id ? STATE.notes.find(n => n.id === id) : null;
-  openModal(`
-    <div class="modal-header"><h3>${n ? "Edit" : "New"} note</h3><button class="icon-btn" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="field"><label>Tags (comma separated)</label><input type="text" id="f-tags" value="${escapeHtml(n ? n.tags.join(", ") : "")}" placeholder="quant, interview, idea" /></div>
-    <div class="field"><label>Content</label><textarea id="f-content" rows="6">${escapeHtml(n ? n.content : "")}</textarea></div>
-    <div class="modal-actions">
-      ${n ? `<button class="btn btn-danger" onclick="deleteNote('${n.id}')">Delete</button>` : ""}
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" onclick="saveNote('${n ? n.id : ""}')">Save</button>
-    </div>
-  `);
-}
-function saveNote(id) {
-  const tags = document.getElementById("f-tags").value.split(",").map(t => t.trim()).filter(Boolean);
-  const content = document.getElementById("f-content").value.trim();
-  if (!content) { toast("Note can't be empty"); return; }
-  if (id) {
-    const n = STATE.notes.find(n => n.id === id);
-    n.tags = tags; n.content = content;
-  } else {
-    STATE.notes.unshift({ id: uid("note"), date: todayISO(), tags, content });
-  }
-  saveState(); closeModal(); renderNotes(); toast("Note saved");
-}
-function deleteNote(id) {
-  STATE.notes = STATE.notes.filter(n => n.id !== id);
-  saveState(); closeModal(); renderNotes(); toast("Note deleted");
-}
-function renderNotes() {
-  const el = document.getElementById("view-notes");
-  el.innerHTML = `
-    <div class="flex-between mb-16"><div></div><button class="btn btn-primary" onclick="openNoteModal()"><i class="fa-solid fa-plus"></i> New note</button></div>
-    ${STATE.notes.length ? `<div class="grid grid-3">${STATE.notes.map(n => `
-      <div class="card" style="cursor:pointer;" onclick="openNoteModal('${n.id}')">
-        <div class="muted mb-16">${fmtDate(n.date)}</div>
-        <p style="font-size:13px; color:var(--text-primary); white-space:pre-wrap;">${escapeHtml(n.content.slice(0, 220))}${n.content.length > 220 ? "…" : ""}</p>
-        <div class="mt-16">${n.tags.map(t => `<span class="badge badge-neutral" style="margin-right:4px;">${escapeHtml(t)}</span>`).join("")}</div>
-      </div>
-    `).join("")}</div>` : `<div class="card empty-state"><i class="fa-solid fa-note-sticky"></i>No notes yet.</div>`}
-  `;
-}
-
-/* ============================================================
-   RESUME & PORTFOLIO
-   ============================================================ */
-function addPortfolioLink() {
-  const url = prompt("Portfolio / GitHub / project link:");
-  if (!url) return;
-  STATE.resume.portfolioLinks.push({ id: uid("link"), url });
-  saveState(); renderResume();
-}
-function removePortfolioLink(id) {
-  STATE.resume.portfolioLinks = STATE.resume.portfolioLinks.filter(l => l.id !== id);
-  saveState(); renderResume();
-}
-function renderResume() {
-  const el = document.getElementById("view-resume");
-  el.innerHTML = `
-    <div class="card mb-16">
-      <div class="card-title-row"><h3><i class="fa-solid fa-shield-halved"></i>&nbsp; Claim vs. verified level</h3></div>
-      <p class="muted mb-16">Anything below level 3, or untested, does not go on the resume yet — per the rule set at the start of this whole process.</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Skill</th><th>Claimed</th><th>Verified level</th><th>Defensible?</th><th>Note</th></tr></thead>
-        <tbody>
-          ${STATE.resume.claims.map(c => `
-            <tr>
-              <td><b>${escapeHtml(c.skill)}</b></td>
-              <td>${escapeHtml(c.claimedLevel)}</td>
-              <td>${c.verifiedLevel == null ? "untested" : c.verifiedLevel + "/6"}</td>
-              <td>${c.defensible === true ? statusBadge("offer") : c.defensible === false ? statusBadge("rejected") : statusBadge("pending")}</td>
-              <td class="muted">${escapeHtml(c.note)}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table></div>
-    </div>
-    <div class="card">
-      <div class="card-title-row"><h3><i class="fa-solid fa-link"></i>&nbsp; Portfolio links</h3><button class="btn btn-sm" onclick="addPortfolioLink()"><i class="fa-solid fa-plus"></i> Add</button></div>
-      ${STATE.resume.portfolioLinks.length ? `<div class="link-list">${STATE.resume.portfolioLinks.map(l => `
-        <div class="flex-between"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.url)}</a><button class="icon-btn" onclick="removePortfolioLink('${l.id}')"><i class="fa-solid fa-trash"></i></button></div>
-      `).join("")}</div>` : `<div class="empty-state">No links yet — add your GitHub / deployed project once Project 1 ships.</div>`}
-    </div>
-  `;
-}
-
-/* ============================================================
-   ACHIEVEMENTS
-   ============================================================ */
-function renderAchievements() {
-  const el = document.getElementById("view-achievements");
-  const sorted = [...STATE.achievements].sort((a, b) => b.date.localeCompare(a.date));
-  el.innerHTML = `
-    <div class="card">
-      ${sorted.length ? sorted.map(a => `
-        <div class="flex gap-16" style="padding:12px 0; border-bottom:1px solid var(--gridline);">
-          <div style="width:34px;height:34px;border-radius:50%;background:color-mix(in srgb, var(--status-good) 18%, transparent);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            <i class="fa-solid fa-medal" style="color:var(--status-good);"></i>
-          </div>
-          <div>
-            <div style="font-weight:650; font-size:13.5px;">${escapeHtml(a.title)}</div>
-            <div class="muted">${fmtDate(a.date)}</div>
-            <p style="font-size:12.5px; margin-top:4px;">${escapeHtml(a.description)}</p>
-          </div>
-        </div>
-      `).join("") : `<div class="empty-state"><i class="fa-solid fa-medal"></i>Nothing logged yet — pass a milestone or ship a project.</div>`}
-    </div>
-  `;
-}
-
-/* ============================================================
-   SETTINGS
-   ============================================================ */
-function applyTheme(mode) {
-  if (mode === "system") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", mode);
-  STATE.settings.theme = mode;
-  saveState();
-}
-function toggleThemeQuick() {
-  const cur = STATE.settings.theme;
-  const next = cur === "dark" ? "light" : cur === "light" ? "system" : "dark";
-  applyTheme(next);
-  toast("Theme: " + next);
-}
-function exportData() {
-  const blob = new Blob([JSON.stringify(STATE, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `career-os-backup-${todayISO()}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  toast("Backup downloaded");
-}
-function importData(evt) {
-  const file = evt.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      STATE = parsed;
-      saveState();
-      applyTheme(STATE.settings.theme || "system");
-      toast("Backup restored");
-      goToView("dashboard");
-    } catch (e) { alert("That file doesn't look like a valid Career OS backup."); }
-  };
-  reader.readAsText(file);
-  evt.target.value = "";
-}
-function resetAll() {
-  if (!confirm(`This wipes all local data and reloads the ${TOTAL_PLAN_DAYS}-day Germany MS plan from scratch (Day 1 stays 1 Oct 2026 — the plan is calendar-anchored). Export a backup first if you want to keep anything. Continue?`)) return;
-  STATE = getFreshDefaultState();
-  STATE.meta.startDate = PLAN_START_DATE; // calendar-anchored: deadlines are fixed dates, so Day 1 never moves
-  STATE.meta.contentVersion = CONTENT_VERSION;
-  saveState();
-  toast("Reset to default plan");
-  goToView("dashboard");
-}
-function renderSettings() {
-  const el = document.getElementById("view-settings");
-  el.innerHTML = `
-    <div class="grid grid-2">
-      <div class="card">
-        <div class="card-title-row"><h3><i class="fa-solid fa-palette"></i>&nbsp; Theme</h3></div>
-        <div class="form-row">
-          <button class="btn ${STATE.settings.theme === "light" ? "btn-primary" : ""}" onclick="applyTheme('light'); renderSettings();">Light</button>
-          <button class="btn ${STATE.settings.theme === "dark" ? "btn-primary" : ""}" onclick="applyTheme('dark'); renderSettings();">Dark</button>
-          <button class="btn ${STATE.settings.theme === "system" ? "btn-primary" : ""}" onclick="applyTheme('system'); renderSettings();">Match system</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-title-row"><h3><i class="fa-solid fa-database"></i>&nbsp; Data &amp; backup</h3></div>
-        <p class="muted">Everything lives in this browser's localStorage only — nothing is sent anywhere. Export regularly, especially before clearing browser data.</p>
-        <div class="flex gap-8 mt-16">
-          <button class="btn btn-primary" onclick="exportData()"><i class="fa-solid fa-download"></i> Export backup (.json)</button>
-          <label class="btn" style="cursor:pointer;">
-            <i class="fa-solid fa-upload"></i> Import backup
-            <input type="file" accept="application/json" style="display:none" onchange="importData(event)" />
-          </label>
-        </div>
-        <div class="mt-16">
-          <button class="btn btn-danger" onclick="resetAll()"><i class="fa-solid fa-triangle-exclamation"></i> Reset to default plan</button>
-        </div>
-      </div>
-      <div class="card" style="grid-column: span 2;">
-        <div class="card-title-row"><h3><i class="fa-solid fa-circle-info"></i>&nbsp; About this plan</h3></div>
-        <p style="font-size:13px;">Plan start date: <b>${fmtDate(STATE.meta.startDate)}</b> · Last updated: <b>${fmtDate(STATE.meta.lastUpdated)}</b></p>
-        <p style="font-size:12.5px;">Built from a full Phase 1-5 career strategy engagement: 2026 market research, a 10-domain forced-problem-solving diagnostic (not self-report), evidence-based path selection, a skill-gap analysis, and this ${TOTAL_PLAN_DAYS}-day plan (rebuilt 2026-10-01 around a single lane — a CS/AI master's in Germany, re-planned on 4 Nov 2026 for Winter 2028/29 — after a full research cycle on universities, scholarships, tests and the German job market; the earlier quant plan is archived in your backup data, not deleted). Edit skill levels honestly as you re-test — the whole point of this tool is that it reflects demonstrated ability, not how you feel about your progress.</p>
-      </div>
-    </div>
-  `;
-}
-
-/* ============================================================
-   INIT
-   ============================================================ */
-function initNav() {
-  document.querySelectorAll(".nav-item[data-view]").forEach(btn => {
-    btn.addEventListener("click", () => goToView(btn.dataset.view));
-  });
-  document.getElementById("mobileToggle").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.toggle("open");
-    document.getElementById("sidebarScrim").classList.toggle("show");
-  });
-  document.getElementById("sidebarScrim").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.remove("open");
-    document.getElementById("sidebarScrim").classList.remove("show");
-  });
-  document.getElementById("themeToggle").addEventListener("click", toggleThemeQuick);
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  STATE = loadState();
-  STATE.pomodoroLog = STATE.pomodoroLog || [];
-  STATE.dailyPlanDone = STATE.dailyPlanDone || {};
-  applyTheme(STATE.settings.theme || "light");
-  initNav();
-  const ftCat = document.getElementById("ftCategory");
-  // Guard: a category saved under an older plan (e.g. "quant") may no longer be an option.
-  if (STATE.settings.lastTimerCategory && [...ftCat.options].some(o => o.value === STATE.settings.lastTimerCategory)) ftCat.value = STATE.settings.lastTimerCategory;
-  setTimerDuration(suggestTimerDefault());
-  goToView("dashboard");
+document.addEventListener("click", e => {
+  const n = e.target.closest("[data-nav]"); if (n) return go(n.dataset.nav);
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  flush(); if (ACT[b.dataset.act](b) !== true && b.dataset.act !== "go") draw();
 });
+document.addEventListener("submit", e => {
+  const el = e.target.closest("[data-form]"); if (!el) return; e.preventDefault(); flush();
+  const f = Object.fromEntries([...new FormData(el)].map(([k, v]) => [k, String(v).trim()]));
+  if ([...el.querySelectorAll("[required]")].some(i => !i.value.trim())) return toast("Fill in the empty box first.");
+  FORM[el.dataset.form](f, el); const kind = el.dataset.form; draw();
+  const again = ["task", "word", "miss"].includes(kind) && $(`[data-form="${kind}"] input`); if (again) again.focus();
+});
+/* open sections keep their place, and only draw their contents when opened */
+document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.d; if (!k || e.target.open === openD.has(k)) return; e.target.open ? openD.add(k) : openD.delete(k); if (e.target.open || k === "logall") draw(); }, true);
+
+let pend = {}, pendT;
+function flush() { clearTimeout(pendT); for (const k in pend) { const v = pend[k]; if (((Store.get(k) || {}).text || "") !== v) Store.put(k, { text: v }); } pend = {}; }
+document.addEventListener("input", e => { const k = e.target.dataset.save; if (k) { pend[k] = e.target.value; clearTimeout(pendT); pendT = setTimeout(flush, 500); } });
+document.addEventListener("focusout", () => { flush(); setTimeout(() => { if (waiting && !typing()) { waiting = false; draw(); } }, 150); });
+addEventListener("pagehide", flush);
+document.addEventListener("change", async e => {
+  if (!e.target.matches("[data-file]")) return;
+  try { const j = JSON.parse(await e.target.files[0].text()); if (j.app !== "arzoo-os" || typeof j.data !== "object") throw 0; Store.merge(j.data); Sync.soon(); draw(); toast("Backup loaded. Anything newer on this device was kept."); } catch { toast("That file isn't an Arzoo OS backup."); }
+});
+/* tooltips */
+const tip = $("#tip"), showTip = e => { const el = e.target.closest && e.target.closest("[data-tip]"); if (!el) { tip.hidden = true; return; } tip.textContent = el.dataset.tip; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth; tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)) + "px"; tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + "px"; };
+["pointerover", "focusin", "click"].forEach(t => document.addEventListener(t, showTip)); addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
+/* the same site open in two tabs */
+addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { if (Store.merge(JSON.parse(e.newValue))) redraw(); } catch { } } if (e.key === FKEY) { try { F = JSON.parse(e.newValue); } catch { F = null; } tick(); } });
+addEventListener("popstate", () => { view = V[location.hash.slice(1)] ? location.hash.slice(1) : "today"; draw(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+
+Store.listeners.push(what => { if (what === "status" && view !== "settings") { $("#sync").className = "syncdot s-" + Store.status; $("#sync").title = SYNC_TEXT[Store.status]; } else redraw(); });
+importOld();
+view = V[location.hash.slice(1)] ? location.hash.slice(1) : "today";
+draw(); tick(); Sync.start();
