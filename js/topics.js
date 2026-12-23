@@ -50,99 +50,54 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "What an eval is",
-    "Dataset, task, scorer, aggregate; trace and transcript vocabulary; why vibes fail",
+    "Watch what an eval is",
+    "15 minutes. Done when you can say it in one sentence.",
     "https://www.youtube.com/watch?v=3rlYBCDK0K4"
    ],
    [
-    "Logging and viewing traces (inputs, outputs, tool calls, retrievals) with Langfuse",
-    "LangSmith or MLflow tracing",
-    "https://langfuse.com/docs/observability/overview"
+    "Record what Nova really does",
+    "Save the question, the answer and any tool it used. Done when you have 20 saved chats.",
+    "https://langfuse.com/docs/observability/get-started"
    ],
    [
-    "Error analysis",
-    "Sample 20-50 traces, open coding, axial coding into a failure taxonomy, record the first failure per trace",
+    "Read 20 chats and write one note on each",
+    "No scores yet. Done when every chat has a plain note on what went wrong, or \"fine\".",
     "https://hamel.dev/blog/posts/field-guide/"
    ],
    [
-    "Build a golden dataset from real traces plus bug and support issues (start with 20-50 tasks)",
-    "",
+    "Sort your notes into kinds of failure",
+    "Done when you have four or five groups and a count for each.",
+    "https://hamel.dev/blog/posts/field-guide/"
+   ],
+   [
+    "Turn the biggest failure into a test",
+    "Done when you have ten examples with a clear pass or fail.",
     "https://hamel.dev/blog/posts/evals-faq/"
    ],
    [
-    "Code-based graders",
-    "Exact and regex match, JSON or schema validation, tool-call and state assertions, unit-test style checks",
-    "https://www.promptfoo.dev/docs/intro/"
+    "Check what you can with plain code",
+    "Length, format, a forbidden word. Done when three checks run with one command.",
+    "https://www.promptfoo.dev/docs/getting-started/"
    ],
    [
-    "Binary pass/fail vs 1-5 scales; a labeling rubric; label a small set yourself",
-    "",
-    "https://hamel.dev/blog/posts/evals-faq/"
-   ],
-   [
-    "Synthetic test data via dimensions and tuples, and its limits",
-    "",
-    "https://hamel.dev/blog/posts/evals-faq/"
-   ],
-   [
-    "Classic metrics literacy",
-    "Perplexity, exact match, BLEU, ROUGE, BERTScore and why they fail for open-ended output; public benchmarks (MMLU, SWE-bench) vs your own eval",
-    "https://huggingface.co/learn/llm-course/chapter7/5"
-   ],
-   [
-    "Dataset hygiene",
-    "Train/dev/test split of labeled examples, contamination, label disagreement between humans",
-    "https://hamel.dev/blog/posts/evals/"
-   ],
-   [
-    "LLM-as-judge",
-    "One judge per failure mode, binary rubric, few-shot examples, reasoning then verdict, an 'Unknown' option",
+    "Let an AI judge the rest",
+    "Pass or fail only, and it must give a reason. Done when it has judged your ten.",
     "https://hamel.dev/blog/posts/llm-judge/"
    ],
    [
-    "Judge calibration",
-    "Label 100-200 cases, true positive and true negative rates, confusion matrix, inspect disagreements, iterate on a dev set, report on a held-out test set",
+    "Check the judge against yourself",
+    "Mark 20 by hand first. Done when you know how often it agrees with you, and where it doesn't.",
     "https://hamel.dev/blog/posts/llm-judge/"
    ],
    [
-    "Judge biases",
-    "Position, verbosity and self-preference bias; mitigations (swap order, pairwise, multi-judge consensus)",
-    "https://hamel.dev/blog/posts/llm-judge/"
-   ],
-   [
-    "Pairwise and comparative evaluation and ranking (Elo or Bradley-Terry style",
-    "Chatbot Arena concept)",
-    "https://langfuse.com/docs/evaluation/overview"
-   ],
-   [
-    "RAG evals split into retrieval (recall@k, precision@k, MRR, nDCG",
-    "Hit rate) and generation (faithfulness, answer relevance, context relevance) with RAGAS or DeepEval",
+    "Score finding and answering separately",
+    "For search apps: did it find the right text, and did it use it? Done when the film finder has both numbers.",
     "https://docs.ragas.io/en/stable/"
    ],
    [
-    "Regression-testing prompts and models in CI",
-    "Fixed eval set per pull request, thresholds, cost and latency budgets, Promptfoo, DeepEval or pytest-style harness",
-    "https://www.promptfoo.dev/docs/intro/"
-   ],
-   [
-    "Offline vs online evals",
-    "Production trace sampling, user-feedback signals, drift, periodic re-analysis cadence",
-    "https://langfuse.com/docs/evaluation/overview"
-   ],
-   [
-    "Agent evals",
-    "Trajectory and transcript review, outcome grading, tool-use correctness, multi-turn simulation, pass@k vs pass^k, handling non-determinism",
-    "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
-   ],
-   [
-    "Eval harness operations",
-    "Isolated trials, saturation, capability vs regression suites, versioning datasets and prompts",
-    "https://inspect.aisi.org.uk/"
-   ],
-   [
-    "Tell the story",
-    "Eval-driven development, stakeholder dashboard, connecting evals to product metrics",
-    ""
+    "Change one thing and let the tests decide",
+    "Done when you've kept or thrown away a change because of a number.",
+    "https://www.promptfoo.dev/docs/getting-started/"
    ]
   ]
  },
@@ -196,103 +151,58 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Definitions",
-    "LLM call vs workflow vs agent; the autonomy spectrum",
-    "https://huggingface.co/learn/agents-course/unit1/what-are-agents"
+    "Decide when you don't need an agent",
+    "Read it once through. Done when you've sorted five ideas into \"plain code\", \"one AI call\" and \"agent\".",
+    "https://www.anthropic.com/engineering/building-effective-agents"
    ],
    [
-    "The agent loop",
-    "Observe, think, act (tool), observe until done; the ReAct pattern",
+    "Write an agent loop with no library",
+    "Think, use a tool, look at the result, repeat. Done when 60 lines of Python can answer a sum it couldn't do alone.",
     "https://huggingface.co/learn/agents-course/unit1/agent-steps-and-structure"
    ],
    [
-    "Simplest-first rule",
-    "Do not build an agent if a single prompt or workflow suffices",
-    "https://www.anthropic.com/engineering/building-effective-agents"
-   ],
-   [
-    "Prompt chaining and routing implemented in plain code",
-    "",
-    "https://www.anthropic.com/engineering/building-effective-agents"
-   ],
-   [
-    "Tool use as the agent's actions",
-    "",
+    "Give it three tools and watch it choose",
+    "Done when it picks the right one eight times out of ten.",
     "https://huggingface.co/learn/agents-course/unit1/tools"
    ],
    [
-    "Stopping conditions",
-    "Max turns, token and cost budgets, timeouts",
+    "Rewrite the worst tool description",
+    "Change only the words, not the code. Done when the score from last time goes up.",
+    "https://www.anthropic.com/engineering/writing-tools-for-agents"
+   ],
+   [
+    "Make it stop",
+    "A step limit, a time limit and a cost limit. Done when a silly request ends politely.",
     "https://huggingface.co/learn/agents-course/unit1/dummy-agent-library"
    ],
    [
-    "Short-term memory as message history; basics of long-term memory (files, vector store)",
-    "",
-    "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
-   ],
-   [
-    "MCP basics",
-    "The N x M integration problem, host, client and server roles, JSON-RPC",
-    "https://huggingface.co/learn/mcp-course/unit1/key-concepts"
-   ],
-   [
-    "Remaining workflow patterns",
-    "Parallelization (sectioning, voting), orchestrator-workers, evaluator-optimizer",
+    "Chain, route, run side by side",
+    "Build all three as plain functions. Done when you can say which one Nova needs.",
     "https://www.anthropic.com/engineering/building-effective-agents"
    ],
    [
-    "Planning and task decomposition; todo or plan tools; reflection and self-critique",
-    "",
-    "https://www.youtube.com/watch?v=Ml_fp9XkB8Y"
-   ],
-   [
-    "Context engineering for long-running agents",
-    "Compaction, tool-result clearing, just-in-time retrieval, sub-agents for isolation, note-taking files",
+    "Keep its memory short",
+    "Summarise old steps and save facts to a file. Done when a 30-step task still remembers its goal.",
     "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
    ],
    [
-    "Human-in-the-loop",
-    "Approval gates for risky actions, interrupts, escalation",
-    "https://docs.langchain.com/oss/python/langgraph/overview"
-   ],
-   [
-    "Guardrails",
-    "Input and output validators, permission scopes, sandboxed code execution, prompt injection defences (never treat tool or retrieved content as instructions)",
-    "https://genai.owasp.org/llm-top-10/"
-   ],
-   [
-    "MCP primitives",
-    "Tools, resources, prompts; client features such as elicitation (sampling, roots and logging are deprecated in the 2026-07-28 spec)",
-    "https://huggingface.co/learn/mcp-course/unit1/capabilities"
-   ],
-   [
-    "MCP transports",
-    "Stdio for local servers and Streamable HTTP for remote; HTTP+SSE is deprecated",
-    "https://huggingface.co/learn/mcp-course/unit1/communication-protocol"
-   ],
-   [
-    "Build a simple MCP server (Python FastMCP or TypeScript SDK) with good tool schemas",
-    "Connect it from a client, test with MCP Inspector",
+    "Build your own MCP server",
+    "Two tools, in Python. Done when another app can use them.",
     "https://modelcontextprotocol.io/docs/develop/build-server"
    ],
    [
-    "MCP auth basics",
-    "OAuth 2.1, protected-resource metadata, Client ID Metadata Documents, iss validation",
-    "https://modelcontextprotocol.io/docs/tutorials/security/authorization"
+    "Read how a good MCP server is written",
+    "Pick one. Done when you've copied one good habit into yours.",
+    "https://github.com/modelcontextprotocol/servers"
    ],
    [
-    "Agent SDKs",
-    "OpenAI Agents SDK (agents, handoffs, guardrails, tracing), Claude Agent SDK, LangGraph; choose by control needs",
-    "https://code.claude.com/docs/en/agent-sdk/overview"
+    "Test the whole path, not just the answer",
+    "Ten tasks. Done when you can see where each failure began.",
+    "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
    ],
    [
-    "Agent evaluation",
-    "Task success rate, trajectory and tool-call correctness, cost and step counts, LLM judge, regression sets, tracing",
-    "https://huggingface.co/learn/agents-course/bonus-unit2/what-is-agent-observability-and-evaluation"
-   ],
-   [
-    "Failure modes",
-    "Infinite loops, wrong tool, error compounding, context bloat, runaway cost",
+    "Break it five ways, then fix two",
+    "Wrong tool, endless loop, bad input, slow tool, rude text on a page. Done when two no longer happen.",
     "https://www.youtube.com/watch?v=8JAqLnTaZu4"
    ]
   ]
@@ -347,99 +257,64 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Interview framework",
-    "Functional and non-functional requirements, back-of-envelope estimation (QPS, storage, bandwidth)",
+    "Learn the shape of the interview",
+    "Done when you can list the five parts from memory.",
     "https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery"
    ],
    [
-    "Client-server, DNS, CDN, load balancers (L4 vs L7)",
-    "",
-    "https://www.youtube.com/watch?v=27r4Bzuj5NQ"
-   ],
-   [
-    "SQL vs NoSQL choice; key-value, document, wide-column and graph stores",
-    "",
-    "https://www.hellointerview.com/learn/system-design/core-concepts/data-modeling"
-   ],
-   [
-    "Caching basics",
-    "Cache-aside, write-through, eviction (LRU, LFU)",
-    "https://www.youtube.com/watch?v=1NngTUYPdpI"
-   ],
-   [
-    "API design as part of system design (REST vs gRPC)",
-    "",
-    "https://www.youtube.com/watch?v=DQ57zYedMdQ"
-   ],
-   [
-    "Latency numbers, availability and nines",
-    "",
+    "Learn ten numbers by heart",
+    "Memory, disk, network, a day in seconds. Done when you can estimate the storage for a million chats.",
     "https://github.com/donnemartin/system-design-primer"
    ],
    [
-    "Message queues vs pub/sub",
-    "",
-    "https://www.youtube.com/watch?v=1ISRd0bS714"
+    "Take one server to a million users",
+    "Draw it five times, adding one box each time. Done when you can say why each box is there.",
+    "https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/scaling_aws/README.md"
    ],
    [
-    "Scaling reads and writes",
-    "Replication, sharding, consistent hashing, hot keys",
+    "Split a database that got too big",
+    "Done when you've picked a key to split Nova's chats by, and named one thing it makes harder.",
     "https://www.youtube.com/watch?v=L521gizea4s"
    ],
    [
-    "Rate limiter design (token bucket, sliding window)",
-    "",
+    "Choose a database and defend it",
+    "Three apps, three choices. Done when you've argued against yourself once.",
+    "https://www.hellointerview.com/learn/system-design/core-concepts/data-modeling"
+   ],
+   [
+    "Add a cache and break it",
+    "Done when you can explain old data, and two ways to fix it.",
+    "https://www.youtube.com/watch?v=1NngTUYPdpI"
+   ],
+   [
+    "Use a queue so slow work doesn't block",
+    "Done when you've drawn what happens if the worker dies halfway.",
+    "https://www.youtube.com/watch?v=1ISRd0bS714"
+   ],
+   [
+    "Design a rate limiter",
+    "Try alone for 20 minutes, then compare. Done when you've coded the token bucket.",
     "https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-rate-limiter"
    ],
    [
-    "Classic designs",
-    "URL shortener, news feed, chat, notification system, file storage, search autocomplete",
-    "https://www.youtube.com/playlist?list=PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM"
-   ],
-   [
-    "CAP and PACELC and consistency model choice",
-    "",
+    "When the network splits, what do you give up?",
+    "Done when you've chosen for a bank, a chat and a like button.",
     "https://www.hellointerview.com/learn/system-design/core-concepts/cap-theorem"
    ],
    [
-    "RAG architecture",
-    "Ingestion and chunking, embeddings, vector DB, hybrid (BM25 plus vector) retrieval, reranking, citation, freshness and update pipeline",
+    "Design search over a company's documents",
+    "Loading, splitting, finding, answering, checking. Done when it fits on one page.",
     "https://eugeneyan.com/writing/llm-patterns/"
    ],
    [
-    "LLM gateway",
-    "Provider routing and fallback, retries, timeouts, token-aware per-tenant rate limits, quotas",
+    "Design the layer in front of the AI models",
+    "Limits, backups, cost, logs. Done when it survives one provider going down.",
     "https://huyenchip.com/2024/07/25/genai-platform.html"
    ],
    [
-    "Caching for LLMs",
-    "Exact response cache, semantic cache, provider prompt or prefix caching",
-    "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
-   ],
-   [
-    "Cost control",
-    "Model routing (small vs large), context trimming, batching, budgets and alerts, token accounting",
-    "https://huyenchip.com/2024/07/25/genai-platform.html"
-   ],
-   [
-    "Streaming to clients",
-    "SSE or WebSocket, time to first token vs total latency, cancellation",
-    "https://hpbn.co/server-sent-events-sse/"
-   ],
-   [
-    "Long-running agent jobs",
-    "Queue, worker and durable state, job status polling or webhooks, checkpointing, idempotent tool calls, concurrency caps",
-    "https://docs.temporal.io/evaluate/why-temporal"
-   ],
-   [
-    "Evals and observability in the design",
-    "Offline golden sets, online sampling, LLM-as-judge, tracing, regression gates in CI",
-    "https://huyenchip.com/2024/07/25/genai-platform.html"
-   ],
-   [
-    "Safety",
-    "Guardrails, PII redaction, prompt injection, tool permission boundaries, multi-tenant isolation",
-    "https://genai.owasp.org/llm-top-10/"
+    "Do a full mock out loud",
+    "45 minutes, recorded: design a chat assistant for a million people. Done when you've listened back.",
+    "https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction"
    ]
   ]
  },
@@ -493,159 +368,64 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Perceptron and neuron, MLP, activation functions (ReLU, GELU, sigmoid saturation)",
-    "",
+    "Play with a network until it breaks",
+    "Solve the spiral with as few neurons as you can. Done when you can say what adding a layer changed.",
     "https://playground.tensorflow.org/"
    ],
    [
-    "Loss functions",
-    "MSE, cross-entropy, softmax numerical stability",
-    "https://www.youtube.com/watch?v=pdqofxJeBN8"
-   ],
-   [
-    "Backpropagation by hand on a small computation graph (micrograd)",
-    "",
-    "https://www.youtube.com/watch?v=VMj-3S1tku0"
-   ],
-   [
-    "Gradient descent family",
-    "SGD, momentum, Adam and AdamW; learning-rate schedules and warmup",
-    "https://www.youtube.com/watch?v=dyNGd06MWn4"
-   ],
-   [
-    "Train/dev/test discipline and overfitting a single batch as a sanity check",
-    "",
-    "https://karpathy.github.io/2019/04/25/recipe/"
-   ],
-   [
-    "Weight initialization and vanishing or exploding gradients",
-    "",
-    "https://udlbook.github.io/udlbook/"
-   ],
-   [
-    "Math needed",
-    "Matrix multiplication shapes, chain rule, softmax and log",
-    "https://d2l.ai/chapter_preliminaries/index.html"
-   ],
-   [
-    "Regularization",
-    "Dropout, weight decay, early stopping, data augmentation",
-    "https://www.youtube.com/watch?v=dyNGd06MWn4"
-   ],
-   [
-    "Batch norm vs layer norm; reading activation and gradient histograms",
-    "",
-    "https://cs231n.github.io/neural-networks-2/"
-   ],
-   [
-    "CNNs: convolution, padding and stride, pooling, ResNet skip connections",
-    "Transfer learning from pretrained backbones",
-    "https://poloclub.github.io/cnn-explainer/"
-   ],
-   [
-    "Sequence models",
-    "RNN and LSTM basics and why they gave way to attention",
-    "https://www.youtube.com/watch?v=kG2lAPBF7zA"
-   ],
-   [
-    "Attention and the transformer block",
-    "Self-attention, multi-head, positional encoding, causal masking, KV-cache idea",
-    "https://www.youtube.com/watch?v=RQowiOF_FvQ"
-   ],
-   [
-    "Tokenization (BPE) and embeddings",
-    "",
-    "https://huggingface.co/learn/llm-course/chapter6/5"
-   ],
-   [
-    "Fine-tuning vs feature extraction; parameter-efficient fine-tuning (LoRA)",
-    "",
-    "https://huggingface.co/learn/smol-course/unit1/3a"
-   ],
-   [
-    "Debugging training",
-    "Loss not decreasing, NaNs, train/val gap, learning-rate sweeps",
-    "https://karpathy.github.io/2019/04/25/recipe/"
-   ],
-   [
-    "Evaluation for deep learning",
-    "Perplexity, task metrics, error analysis, data-centric fixes",
-    "https://cs231n.github.io/neural-networks-3/"
-   ],
-   [
-    "Tensors",
-    "Creation, dtype, device, shapes, broadcasting, indexing, view vs reshape",
+    "Tensors: the only data type you need",
+    "The first half of the lesson, typing along. Done when you can predict a shape before you print it.",
     "https://www.learnpytorch.io/00_pytorch_fundamentals/"
    ],
    [
-    "Autograd",
-    "Requires_grad, backward(), gradient accumulation, no_grad and inference_mode, detach",
-    "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html"
-   ],
-   [
-    "Nn.Module, nn.Linear, activations, nn.Sequential; parameters and state_dict",
-    "",
-    "https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html"
-   ],
-   [
-    "Dataset and DataLoader",
-    "Batching, shuffling, num_workers, collate_fn, transforms",
-    "https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html"
-   ],
-   [
-    "The canonical training loop",
-    "Zero_grad, forward, loss, backward, optimizer.step, scheduler.step",
+    "Train a straight line in PyTorch",
+    "You did this by hand in linear regression. Done when you can point to the same five steps in both.",
     "https://www.learnpytorch.io/01_pytorch_workflow/"
    ],
    [
-    "Saving and loading state_dict and checkpoints (resume optimizer state)",
-    "",
-    "https://docs.pytorch.org/tutorials/beginner/basics/saveloadrun_tutorial.html"
+    "Write the training loop from memory",
+    "Done when it runs without looking: predict, measure, clear, go backwards, step.",
+    "https://colab.research.google.com/"
    ],
    [
-    "Train vs eval mode (dropout and BatchNorm behavior) and the validation loop",
-    "",
+    "Teach a network to separate two shapes",
+    "Done when you've seen it fail without a curve such as ReLU, then work with one.",
     "https://www.learnpytorch.io/02_pytorch_classification/"
    ],
    [
-    "GPU use",
-    ".to(device), pinned memory, non_blocking, debugging CUDA out-of-memory errors",
-    "https://www.learnpytorch.io/00_pytorch_fundamentals/"
+    "Break training in four ways",
+    "Rate too high, rate too low, no shuffling, wrong loss. Done when you can recognise each from its curve.",
+    "https://karpathy.github.io/2019/04/25/recipe/"
    ],
    [
-    "Mixed precision",
-    "Torch.autocast, GradScaler vs bf16",
-    "https://docs.pytorch.org/tutorials/recipes/recipes/amp_recipe.html"
+    "Make it memorise one small batch",
+    "The first check experts run. Done when the error reaches almost zero, and you know what it means if it won't.",
+    "https://karpathy.github.io/2019/04/25/recipe/"
    ],
    [
-    "Gradient accumulation, gradient clipping, learning-rate schedulers",
-    "",
-    "https://docs.pytorch.org/tutorials/recipes/recipes/tuning_guide.html"
+    "See how a network reads a picture",
+    "Click through every layer. Done when you can explain a filter to a friend.",
+    "https://poloclub.github.io/cnn-explainer/"
    ],
    [
-    "Implementing a CNN and a transformer block with nn.Module; custom Dataset for images and text",
-    "",
+    "Train a network on pictures of clothes",
+    "Done when it beats 85%, and you've looked at ten it got wrong.",
     "https://www.learnpytorch.io/03_pytorch_computer_vision/"
    ],
    [
-    "Fine-tuning a pretrained model (torchvision or Hugging Face Transformers) with frozen layers",
-    "",
+    "Use your own photos",
+    "Two things, 30 photos each. Done when it learns from a folder you made.",
+    "https://www.learnpytorch.io/04_pytorch_custom_datasets/"
+   ],
+   [
+    "Borrow a trained network",
+    "Freeze it and retrain only the end. Done when it beats yours from last time.",
     "https://www.learnpytorch.io/06_pytorch_transfer_learning/"
    ],
    [
-    "Torch.compile",
-    "What it speeds up, graph breaks, dynamic shapes, recompilation, mode options",
-    "https://docs.pytorch.org/tutorials/intermediate/torch_compile_tutorial.html"
-   ],
-   [
-    "Profiling with torch.profiler and finding data-loader vs GPU bottlenecks",
-    "",
-    "https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html"
-   ],
-   [
-    "Reproducibility",
-    "Seeds and deterministic algorithms",
-    "https://docs.pytorch.org/docs/stable/notes/randomness.html"
+    "Save it, close everything, load it again",
+    "Done when the loaded one gives exactly the same answers.",
+    "https://docs.pytorch.org/tutorials/beginner/basics/saveloadrun_tutorial.html"
    ]
   ]
  },
@@ -699,114 +479,59 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Image as an array",
-    "Pixel formats, color spaces (BGR, RGB, HSV, gray), dtype, resolution",
-    "https://docs.opencv.org/4.x/d3/df2/tutorial_py_basic_ops.html"
-   ],
-   [
-    "Image formation",
-    "Pinhole model, focal length, field of view, lens distortion",
-    "https://www.youtube.com/playlist?list=PL2zRqk16wsdr9X5rgF-d0pkzPdkHZ4KiT"
-   ],
-   [
-    "Filtering",
-    "Convolution, Gaussian and median blur, sharpening, morphological operations",
+    "Write a blur and an edge finder by hand",
+    "No library, just loops and a small grid. Done when your edges look like OpenCV's.",
     "https://setosa.io/ev/image-kernels/"
    ],
    [
-    "Thresholding and histogram equalization (Otsu, adaptive)",
-    "",
-    "https://docs.opencv.org/4.x/d7/d4d/tutorial_py_thresholding.html"
-   ],
-   [
-    "Edges and gradients",
-    "Sobel, Canny; lines and circles via Hough",
-    "https://docs.opencv.org/4.x/da/d22/tutorial_py_canny.html"
-   ],
-   [
-    "Contours, connected components, moments",
-    "",
+    "Count coins in a photo",
+    "Threshold, clean up, count shapes. Done when it's right on three photos.",
     "https://docs.opencv.org/4.x/d3/d05/tutorial_py_table_of_contents_contours.html"
    ],
    [
-    "Video I/O and camera capture (V4L2, GStreamer pipelines, CSI vs USB)",
-    "",
-    "https://docs.opencv.org/4.x/dd/d43/tutorial_py_video_display.html"
+    "How a camera flattens the world",
+    "Done when you can turn a 3-D point into a pixel on paper.",
+    "https://www.youtube.com/playlist?list=PL2zRqk16wsdr9X5rgF-d0pkzPdkHZ4KiT"
    ],
    [
-    "OpenCV workflow in Python and C++",
-    "Cv::Mat, ROI, drawing, VideoCapture",
-    "https://opencv.org/free-opencv-course"
+    "Calibrate your phone's camera",
+    "Print a chessboard. Done when straight lines look straight.",
+    "https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html"
    ],
    [
-    "NumPy vectorization for images",
-    "",
-    "https://numpy.org/doc/stable/user/basics.broadcasting.html"
-   ],
-   [
-    "Classification basics",
-    "Loss, SGD, backprop, overfitting, train/val/test splits",
-    "https://www.youtube.com/watch?v=pdqofxJeBN8"
-   ],
-   [
-    "CNN essentials",
-    "Convolution, pooling, ResNet, MobileNet and EfficientNet, transfer learning and fine-tuning",
-    "https://poloclub.github.io/cnn-explainer/"
-   ],
-   [
-    "Object detection concepts",
-    "Anchors vs anchor-free, IoU, non-maximum suppression, NMS-free heads in recent YOLO versions",
-    "https://www.youtube.com/watch?v=PTypu6GqEd4"
-   ],
-   [
-    "YOLO workflow with Ultralytics",
-    "Train on custom data, predict, track, val, export",
-    "https://docs.ultralytics.com/quickstart/"
-   ],
-   [
-    "Metrics",
-    "IoU, precision and recall, AP, mAP@0.5 and mAP@0.5:0.95, confusion matrix, latency and FPS",
-    "https://docs.ultralytics.com/guides/yolo-performance-metrics/"
-   ],
-   [
-    "Segmentation",
-    "Semantic vs instance vs panoptic, mask IoU, U-Net and Mask R-CNN ideas, SAM-type promptable segmentation",
-    "https://docs.ultralytics.com/tasks/segment/"
-   ],
-   [
-    "Datasets and annotation",
-    "COCO and YOLO label formats, labeling tools (CVAT, Label Studio, Roboflow), augmentation, class balance, train/val leakage",
-    "https://roboflow.com/annotate"
-   ],
-   [
-    "Camera calibration",
-    "Intrinsics and extrinsics, checkerboard or ChArUco, cv::calibrateCamera, undistort, reprojection error",
-    "https://www.youtube.com/watch?v=GUbWsXU1mac"
-   ],
-   [
-    "Features and matching",
-    "ORB and SIFT, RANSAC, homography, essential matrix, PnP, AprilTag and ArUco pose",
+    "Match two photos of the same place",
+    "Done when you've stitched them into one wide picture.",
     "https://huggingface.co/learn/computer-vision-course/unit1/feature-extraction/feature-matching"
    ],
    [
-    "Stereo and depth basics",
-    "Epipolar geometry, disparity, depth from baseline and focal length, depth cameras (RealSense, OAK), point clouds with PCL or Open3D",
-    "https://www.youtube.com/watch?v=hUVyDabn1Mg"
+    "Why deeper networks used to fail",
+    "Then add one skip connection to your own network. Done when you've trained it with and without.",
+    "https://poloclub.github.io/cnn-explainer/"
    ],
    [
-    "Deployment pipeline",
-    "PyTorch to ONNX (opset, dynamic axes), ONNX Runtime, TensorRT FP16 and INT8 with calibration, trtexec, rebuild engines per device and TensorRT version",
-    "https://docs.ultralytics.com/modes/export/"
+    "Detect objects, and read the scores properly",
+    "Done when you can explain mAP without the word \"average\".",
+    "https://docs.ultralytics.com/guides/yolo-performance-metrics/"
    ],
    [
-    "Jetson stack",
-    "JetPack contents, power modes and Super Mode, tegrastats, jetson-inference, DeepStream and GStreamer pipelines, VPI; pin one JetPack version and check compatibility for your board",
-    "https://docs.ultralytics.com/guides/nvidia-jetson/"
+    "Label 100 photos and train your own detector",
+    "Done when it finds your object in a video it has never seen.",
+    "https://docs.ultralytics.com/modes/train/"
    ],
    [
-    "Tracking basics (SORT, ByteTrack, Kalman filter) and pose estimation",
-    "",
+    "Sort its mistakes",
+    "Missed, wrong label, wrong box. Done when you know which 20 photos to add next.",
+    "https://roboflow.com/annotate"
+   ],
+   [
+    "Follow one object through a video",
+    "Done when it keeps the same number after being hidden.",
     "https://docs.ultralytics.com/modes/track/"
+   ],
+   [
+    "Shrink your detector and measure the damage",
+    "Export a smaller version. Done when you have speed and accuracy side by side.",
+    "https://docs.ultralytics.com/modes/export/"
    ]
   ]
  },
@@ -854,94 +579,54 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "IAM roles vs users, least-privilege policies, MFA, root account hygiene",
-    "",
+    "Open an account safely",
+    "Choose the Free plan: it can't charge you unless you upgrade, and it closes after six months. You'll still need a card. Turn on the extra login check.",
     "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
    ],
    [
-    "S3 buckets, bucket policies, presigned URLs, versioning",
-    "",
+    "Set a spending alert before anything else",
+    "Done when an email will reach you at $1.",
+    "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html"
+   ],
+   [
+    "Make a user that can do only one thing",
+    "Done when it can read one folder, and is refused everywhere else.",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+   ],
+   [
+    "Store a file, then share it for ten minutes",
+    "Done when the link works, then stops working.",
     "https://docs.aws.amazon.com/AmazonS3/latest/userguide/GetStartedWithS3.html"
    ],
    [
-    "EC2 basics, instance types, key pairs, security groups",
-    "",
-    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/EC2_GetStarted.html"
-   ],
-   [
-    "VPC: subnets, route tables, NAT gateway, VPC endpoints",
-    "",
-    "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html"
-   ],
-   [
-    "Lambda and API Gateway basics",
-    "",
-    "https://docs.aws.amazon.com/lambda/latest/dg/getting-started.html"
-   ],
-   [
-    "CloudWatch Logs, billing alarms and AWS Budgets",
-    "",
-    "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html"
-   ],
-   [
-    "AWS CLI and boto3",
-    "",
+    "Do the same from Python",
+    "Done when a short script uploads and lists files.",
     "https://docs.aws.amazon.com/boto3/latest/guide/quickstart.html"
    ],
    [
-    "Certification path",
-    "Cloud Practitioner (CLF-C02), then AI Practitioner (AIF-C01), then Solutions Architect Associate (SAA-C03)",
-    "https://skillbuilder.aws/learn"
+    "Run code without a server",
+    "Done when a web address runs your function.",
+    "https://docs.aws.amazon.com/lambda/latest/dg/getting-started.html"
    ],
    [
-    "Amazon Bedrock",
-    "Model access, InvokeModel vs Converse API, streaming, inference profiles",
-    "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html"
+    "Rent a small computer, then delete it",
+    "Done when you've logged in, looked around, and checked that nothing is left running.",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/EC2_GetStarted.html"
    ],
    [
-    "Bedrock Knowledge Bases (RAG) with a vector store (OpenSearch Serverless, pgvector on Aurora",
-    "Or S3 Vectors)",
-    "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html"
+    "Draw how it all sits in a network",
+    "Public part, private part, and who may talk to whom. Done when you can place Nova's app and database.",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html"
    ],
    [
-    "Bedrock Agents and AgentCore",
-    "Tools and action groups",
-    "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html"
-   ],
-   [
-    "Bedrock Guardrails",
-    "Content filters, PII, denied topics",
-    "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html"
-   ],
-   [
-    "Prompt management, evaluation of foundation models",
-    "Model cost (on-demand vs provisioned throughput vs batch inference)",
-    "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html"
-   ],
-   [
-    "SageMaker AI",
-    "Endpoints, JumpStart, training jobs, model registry (conceptual)",
-    "https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html"
-   ],
-   [
-    "ECS with Fargate or App Runner to run containerised LLM apps; ECR",
-    "",
+    "Run Nova's container on AWS",
+    "Done when it opens in your browser. Then delete it.",
     "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/getting-started-fargate.html"
    ],
    [
-    "Secrets Manager and SSM Parameter Store for API keys",
-    "",
+    "Move Nova's keys somewhere safe",
+    "Done when no secret is in your code or your container.",
     "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
-   ],
-   [
-    "DynamoDB, RDS and Aurora basics, SQS, SNS, EventBridge, Step Functions",
-    "",
-    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GettingStartedDynamoDB.html"
-   ],
-   [
-    "CloudWatch metrics, logs and alarms for Bedrock invocations; CloudTrail",
-    "",
-    "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring.html"
    ]
   ]
  },
@@ -989,74 +674,54 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Logs vs metrics vs traces; structured JSON logging with correlation or request IDs",
-    "",
-    "https://opentelemetry.io/docs/concepts/observability-primer/"
-   ],
-   [
-    "Golden signals",
-    "Latency, traffic, errors, saturation; percentiles p50, p95, p99",
+    "Learn the four signals that matter",
+    "Done when you've written one number for each of Nova's.",
     "https://sre.google/sre-book/monitoring-distributed-systems/"
    ],
    [
-    "Health checks; cloud-native tools (CloudWatch, Azure Monitor and Application Insights",
-    "Cloud Logging and Monitoring)",
-    "https://sre.google/workbook/monitoring/"
+    "Give every request its own ID",
+    "Done when you can follow one message through all of Nova's logs.",
+    "https://opentelemetry.io/docs/concepts/observability-primer/"
    ],
    [
-    "Alerting basics",
-    "Thresholds, severity, avoiding alert fatigue",
-    "https://sre.google/workbook/alerting-on-slos/"
-   ],
-   [
-    "Basic dashboards",
-    "Request rate, error rate and latency panels for one service",
-    "https://grafana.com/tutorials/grafana-fundamentals/"
-   ],
-   [
-    "OpenTelemetry",
-    "SDK, spans, attributes, context propagation, exporters, OTel Collector, OTLP",
-    "https://opentelemetry.io/docs/languages/python/getting-started/"
-   ],
-   [
-    "Prometheus",
-    "Scrape model, counters, gauges, histograms, PromQL basics; Grafana dashboards and alerting",
-    "https://www.youtube.com/watch?v=h4Sl21AKiDg"
-   ],
-   [
-    "SLI, SLO and error budget definitions for an LLM API (p95 latency, success rate",
-    "Time to first token)",
-    "https://sre.google/workbook/implementing-slos/"
-   ],
-   [
-    "LLM trace anatomy",
-    "Root span, retrieval span, LLM span, tool span; session and user IDs",
-    "https://langfuse.com/docs/observability/data-model"
-   ],
-   [
-    "Per-call tracking",
-    "Latency, time to first token, input, output and cached tokens, cost (tokens x price), error type and rate, finish reason, model and prompt version",
-    "https://langfuse.com/docs/observability/overview"
-   ],
-   [
-    "Langfuse or Phoenix instrumentation",
-    "Traces, sessions, scores, prompt management, datasets",
+    "See inside every AI call",
+    "Done when one chat shows as a tree with time, tokens and cost.",
     "https://langfuse.com/docs/observability/get-started"
    ],
    [
-    "Evals in monitoring",
-    "LLM-as-judge, groundedness and relevance, offline datasets in CI plus online sampling in production, user feedback scores",
-    "https://langfuse.com/docs/evaluation/overview"
-   ],
-   [
-    "Cost dashboards and budget alerts per user or feature; rate-limit and 429 monitoring",
-    "",
+    "Find your slowest 5%",
+    "Averages hide it. Done when you know what those requests have in common.",
     "https://langfuse.com/docs/observability/features/token-and-cost-tracking"
    ],
    [
-    "Safety signals",
-    "Guardrail triggers, PII, prompt-injection flags",
-    "https://langfuse.com/docs/security-and-guardrails"
+    "Make a dashboard with six boxes",
+    "Only what would make you act. Done when a friend can tell if Nova is healthy.",
+    "https://grafana.com/tutorials/grafana-fundamentals/"
+   ],
+   [
+    "Collect numbers the standard way",
+    "Done when Prometheus is reading a counter from your own app.",
+    "https://www.youtube.com/watch?v=h4Sl21AKiDg"
+   ],
+   [
+    "Promise something, then measure it",
+    "\"99% of replies start within two seconds.\" Done when you know if you kept it this week.",
+    "https://sre.google/workbook/implementing-slos/"
+   ],
+   [
+    "Make an alert worth waking up for",
+    "Done when it fires once on purpose, and stays quiet otherwise.",
+    "https://sre.google/workbook/alerting-on-slos/"
+   ],
+   [
+    "Score live answers, not just test ones",
+    "Done when 1 in 20 real chats gets checked by itself.",
+    "https://langfuse.com/docs/evaluation/overview"
+   ],
+   [
+    "Read three famous failures",
+    "Done when you've written what would have caught each one sooner.",
+    "https://github.com/danluu/post-mortems"
    ]
   ]
  },
@@ -1098,79 +763,54 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Cluster architecture",
-    "Control plane, nodes, kubelet, etcd (conceptual)",
+    "Why Kubernetes exists",
+    "The first 30 minutes. Done when you can explain it as a restaurant kitchen.",
     "https://www.youtube.com/watch?v=s_o8dwzRlu4"
    ],
    [
-    "Kubectl get, describe, logs, exec, apply; minikube or kind setup",
-    "",
+    "Run your first app on a cluster",
+    "In your browser. Done when it answers a request.",
     "https://kubernetes.io/docs/tutorials/kubernetes-basics/"
    ],
    [
-    "Pods and YAML manifests",
-    "",
+    "Kill it and watch it come back",
+    "Run three copies and delete one. Done when you can say who noticed.",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+   ],
+   [
+    "Write the file yourself",
+    "From a blank page, using only the docs. Done when it starts on the first or second try.",
     "https://kubernetes.io/docs/concepts/workloads/pods/"
    ],
    [
-    "Deployments, ReplicaSets, rolling updates and rollbacks",
-    "",
+    "Update without going down",
+    "Done when you've rolled out a new version, then rolled it back.",
     "https://kubernetes.io/docs/tutorials/kubernetes-basics/update/update-intro/"
    ],
    [
-    "Services",
-    "ClusterIP, NodePort, LoadBalancer",
+    "Let the outside world in",
+    "Done when you've drawn the path from a browser to your app.",
     "https://kubernetes.io/docs/tutorials/kubernetes-basics/expose/expose-intro/"
    ],
    [
-    "Namespaces and labels with selectors",
-    "",
-    "https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/"
-   ],
-   [
-    "ConfigMaps and Secrets (environment variables, volume mounts)",
-    "",
+    "Keep settings and secrets out of the image",
+    "Done when the same image runs with two different settings.",
     "https://kubernetes.io/docs/concepts/configuration/configmap/"
    ],
    [
-    "Resource requests and limits; HPA autoscaling",
-    "",
-    "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
-   ],
-   [
-    "Liveness, readiness and startup probes",
-    "",
+    "Tell it when your app is healthy",
+    "Done when a broken version never gets any visitors.",
     "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
    ],
    [
-    "Ingress and Gateway API basics",
-    "",
-    "https://kubernetes.io/docs/concepts/services-networking/gateway/"
-   ],
-   [
-    "PersistentVolumes and PersistentVolumeClaims",
-    "",
-    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
-   ],
-   [
-    "Jobs and CronJobs (batch embedding and ingestion)",
-    "",
-    "https://kubernetes.io/docs/concepts/workloads/controllers/job/"
-   ],
-   [
-    "Helm charts basics and Kustomize",
-    "",
-    "https://helm.sh/docs/intro/quickstart/"
-   ],
-   [
-    "Debugging",
-    "CrashLoopBackOff, ImagePullBackOff, OOMKilled, events",
+    "Fix three broken apps",
+    "Break them yourself: wrong image, too little memory, wrong port. Done when you find each with two commands.",
     "https://kubernetes.io/docs/tasks/debug/debug-application/"
    ],
    [
-    "Managed Kubernetes",
-    "EKS, AKS, GKE",
-    "https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html"
+    "Make it grow under load",
+    "Done when more copies appear, then go away.",
+    "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
    ]
   ]
  },
@@ -1181,6 +821,12 @@ Object.assign(SKILLS, {
   "res": [
    [
     "Main",
+    "Fast and efficient LLM inference with vLLM",
+    "https://www.deeplearning.ai/courses/fast-and-efficient-llm-inference-with-vllm",
+    "Free and short: shrink a model, serve it, measure it"
+   ],
+   [
+    "Docs",
     "vLLM quickstart",
     "https://docs.vllm.ai/en/latest/getting_started/quickstart/",
     "The tool most people use"
@@ -1218,74 +864,54 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Transformer inference anatomy",
-    "Prefill vs decode, compute-bound vs memory-bound",
-    "https://kipp.ly/transformer-inference-arithmetic/"
-   ],
-   [
-    "Latency metrics",
-    "TTFT, ITL or TPOT, end-to-end latency, throughput (tokens per second), p50 and p99, goodput",
-    "https://www.youtube.com/watch?v=EfM546A79aM"
-   ],
-   [
-    "KV cache",
-    "What it stores, memory formula (layers x heads x dim x seq x batch x bytes), why long context is expensive",
-    "https://magazine.sebastianraschka.com/p/coding-the-kv-cache-in-llms"
-   ],
-   [
-    "GPU memory budgeting",
-    "Weights vs KV cache vs activations; precision sizes (FP16, BF16, INT8, INT4)",
+    "Work out if a model fits, on paper",
+    "Weights plus memory for the chat. Done when your guess for one model is within 20%.",
     "https://jax-ml.github.io/scaling-book/inference/"
    ],
    [
-    "Calling hosted APIs efficiently",
-    "Streaming, max_tokens, caching, batching APIs",
-    "https://platform.claude.com/docs/en/build-with-claude/batch-processing"
+    "Two speeds: the first word and the rest",
+    "Done when you can explain why they need different fixes.",
+    "https://www.youtube.com/watch?v=EfM546A79aM"
    ],
    [
-    "Run a model locally with Ollama or llama.cpp using a GGUF file",
-    "",
-    "https://github.com/ollama/ollama"
+    "Add a KV cache to your own GPT",
+    "Done when it gives the same words, faster.",
+    "https://magazine.sebastianraschka.com/p/coding-the-kv-cache-in-llms"
    ],
    [
-    "VLLM: vllm serve, the OpenAI-compatible endpoint, key flags (max-model-len",
-    "Gpu-memory-utilization, tensor-parallel-size)",
+    "Serve an open model",
+    "Use a free Colab GPU. Done when your own script gets an answer from it.",
     "https://docs.vllm.ai/en/latest/getting_started/quickstart/"
    ],
    [
-    "PagedAttention and continuous batching",
-    "Why they raise throughput",
-    "https://www.youtube.com/watch?v=6uPnLkCiy5g"
-   ],
-   [
-    "Automatic prefix caching and chunked prefill",
-    "",
-    "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/"
-   ],
-   [
-    "Quantization",
-    "GGUF vs AWQ vs GPTQ vs FP8, calibration, accuracy vs memory trade-off; validate with your own evals on the quantized model",
-    "https://www.youtube.com/watch?v=Qg_3N8pdK9s"
-   ],
-   [
-    "Speculative decoding",
-    "Draft model, acceptance rate, when it helps (low batch, latency-bound)",
-    "https://docs.vllm.ai/en/latest/features/speculative_decoding/"
-   ],
-   [
-    "Benchmarking",
-    "Vllm bench serve, load tests with realistic prompt and output length distributions, find the saturation point",
+    "Send 1, 8, then 32 requests at once",
+    "Done when you've plotted speed for one person against speed for everyone.",
     "https://docs.vllm.ai/en/latest/benchmarking/cli/"
    ],
    [
-    "Parallelism basics",
-    "Tensor vs pipeline parallelism and when a model must be sharded",
-    "https://www.youtube.com/watch?v=SzpOcwdIL0Y"
+    "Why busy servers batch",
+    "Done when you can draw requests joining and leaving partway.",
+    "https://www.youtube.com/watch?v=6uPnLkCiy5g"
    ],
    [
-    "Alternatives and fit",
-    "TGI, SGLang, llama.cpp, Triton or TensorRT-LLM, managed endpoints; choose by hardware and workload",
-    "https://huggingface.co/docs/transformers/llm_tutorial_optimization"
+    "Share the start of the prompt",
+    "Same long opening, ten questions. Done when you've measured what it saves.",
+    "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/"
+   ],
+   [
+    "Run it at half the size",
+    "Done when you have speed, memory and quality in one table.",
+    "https://www.youtube.com/watch?v=Qg_3N8pdK9s"
+   ],
+   [
+    "Let a small model guess ahead",
+    "Done when you know when it helps and when it slows things down.",
+    "https://docs.vllm.ai/en/latest/features/speculative_decoding/"
+   ],
+   [
+    "Rent or run your own?",
+    "Work out the cost of a million replies both ways. Done when you know where they cross.",
+    "https://jax-ml.github.io/scaling-book/inference/"
    ]
   ]
  },
@@ -1333,74 +959,54 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Descriptive statistics",
-    "Mean, median, variance, quantiles, skew, outliers, robust summaries",
+    "Describe one table of numbers honestly",
+    "Your own hours or spending. Done when you've explained why the mean and the middle value differ.",
     "https://allendowney.github.io/ThinkStats/chap01.html"
    ],
    [
-    "Probability basics",
-    "Conditional probability, Bayes' rule, independence, expectation",
-    "https://seeing-theory.brown.edu/"
-   ],
-   [
-    "Core distributions",
-    "Bernoulli, binomial, Poisson, normal, exponential, uniform, and when each applies",
-    "https://allendowney.github.io/ThinkStats/chap05.html"
-   ],
-   [
-    "Law of large numbers and central limit theorem",
-    "",
-    "https://seeing-theory.brown.edu/"
-   ],
-   [
-    "Sampling, bias types (selection, survivorship), correlation vs causation, Simpson's paradox",
-    "",
-    "https://matheusfacure.github.io/python-causality-handbook/landing-page.html"
-   ],
-   [
-    "Visual EDA",
-    "Histograms, box plots, scatter plots, q-q plots",
+    "Draw the shape of your data",
+    "Done when you've drawn a histogram and pointed out anything strange.",
     "https://allendowney.github.io/ThinkStats/chap02.html"
    ],
    [
-    "Standard error and confidence intervals",
-    "Meaning and common misreadings",
+    "Flip coins until chance makes sense",
+    "Play with the first chapter. Done when you've guessed, then checked, how often ten flips give eight heads.",
+    "https://seeing-theory.brown.edu/"
+   ],
+   [
+    "Watch averages settle down",
+    "Take the average of 5, 50 and 500 random numbers, many times. Done when you've plotted how the spread shrinks.",
+    "https://colab.research.google.com/"
+   ],
+   [
+    "Put a range around an average",
+    "Done when you can say what a 95% range does and doesn't mean.",
     "https://allendowney.github.io/ThinkStats/chap08.html"
    ],
    [
-    "Hypothesis testing",
-    "Null and alternative, p-value meaning, Type I and II errors, one- vs two-sided",
+    "Test whether a difference is luck",
+    "Shuffle the labels 1,000 times and compare. Write it yourself. Done when you have a p-value you understand.",
     "https://allendowney.github.io/ThinkStats/chap09.html"
    ],
    [
-    "Z and t tests, two-proportion test, chi-square test",
-    "Mann-Whitney (non-parametric) and when to choose each",
-    "https://www.youtube.com/playlist?list=PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9"
-   ],
-   [
-    "Statistical power, effect size, sample-size calculation",
-    "",
+    "Work out how much data you need",
+    "Done when you've found how many people it takes to spot a small change and a big one.",
     "https://www.evanmiller.org/ab-testing/sample-size.html"
    ],
    [
-    "Multiple-comparison corrections",
-    "Bonferroni and Benjamini-Hochberg FDR",
-    "https://www.youtube.com/playlist?list=PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9"
+    "Find five silly correlations",
+    "Done when you've given a real reason each one could happen.",
+    "https://www.tylervigen.com/spurious-correlations"
    ],
    [
-    "Bootstrap and permutation tests for arbitrary metrics",
-    "",
-    "https://allendowney.github.io/ThinkStats/chap09.html"
+    "Fool yourself on purpose",
+    "Test 20 random things. Done when one looks real, and you can explain why it isn't.",
+    "https://colab.research.google.com/"
    ],
    [
-    "Maximum likelihood estimation and why log-loss and MSE arise from it (Gaussian, Bernoulli)",
-    "",
-    "https://www.youtube.com/playlist?list=PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9"
-   ],
-   [
-    "Linear regression inference",
-    "Coefficients, p-values, multicollinearity, residual diagnostics",
-    "https://allendowney.github.io/ThinkStats/chap11.html"
+    "Put a range on your film finder's score",
+    "Resample your searches 1,000 times. Done when you can say whether version two is really better.",
+    "https://colab.research.google.com/"
    ]
   ]
  },
@@ -1448,79 +1054,49 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Experiment anatomy",
-    "Hypothesis, treatment and control, randomization unit (user, session, cluster)",
-    ""
+    "Write the plan before the test",
+    "For Nova: the change, who sees it, the one number that decides. Done when it fits in five lines.",
+    "https://www.udacity.com/course/ab-testing--ud257"
    ],
    [
-    "Metric types",
-    "Primary or success, guardrail, diagnostic; ratio metrics",
-    ""
-   ],
-   [
-    "Type I and II errors, significance and power in plain language",
-    "",
-    "https://allendowney.github.io/ThinkStats/chap09.html"
-   ],
-   [
-    "Two-proportion z-test and two-sample t-test for conversion and mean metrics",
-    "",
-    "https://www.evanmiller.org/ab-testing/chi-squared.html"
-   ],
-   [
-    "Confidence interval on the lift (absolute vs relative)",
-    "",
-    "https://allendowney.github.io/ThinkStats/chap08.html"
-   ],
-   [
-    "Reading a result",
-    "Statistical vs practical significance",
-    "https://www.youtube.com/watch?v=NgMHrQkmmFI"
-   ],
-   [
-    "Pre-experiment power analysis",
-    "Baseline, MDE, variance, duration, weekly cycles",
+    "Work out how long it must run",
+    "Done when you know how many people you need for a small win.",
     "https://www.evanmiller.org/ab-testing/sample-size.html"
    ],
    [
-    "Sample ratio mismatch",
-    "Chi-square check and common causes",
-    "https://exp-platform.com/"
+    "Run a pretend test in code",
+    "You choose the true answer. Done when your code finds it most of the time.",
+    "https://colab.research.google.com/"
    ],
    [
-    "A/A tests and validating the platform",
-    "",
-    "https://experimentguide.com/"
+    "Test two identical versions",
+    "Do it 1,000 times. Done when about 5% look like winners, and you know why.",
+    "https://colab.research.google.com/"
    ],
    [
-    "The peeking problem and sequential testing or alpha spending",
-    "",
+    "Cheat by peeking",
+    "Stop as soon as it looks good. Done when you've measured how often that fools you.",
     "https://www.evanmiller.org/how-not-to-run-an-ab-test.html"
    ],
    [
-    "Multiple metrics and variants",
-    "Bonferroni vs FDR",
-    "https://experimentguide.com/"
+    "Catch a broken split",
+    "You planned 50/50 and got 52/48. Done when you can tell luck from a bug.",
+    "https://www.evanmiller.org/ab-testing/chi-squared.html"
    ],
    [
-    "Novelty and primacy effects and how long to run",
-    "",
-    "https://www.youtube.com/watch?v=hEzpiDuYFoE"
+    "Listen to the person who wrote the book",
+    "50 minutes. Done when you've written down three myths.",
+    "https://www.youtube.com/watch?v=NgMHrQkmmFI"
    ],
    [
-    "Variance reduction",
-    "CUPED and stratification",
+    "Get the same answer with fewer people",
+    "Use what you knew about each person before the test. Done when your range gets narrower.",
     "https://docs.geteppo.com/statistics/cuped/"
    ],
    [
-    "Delta method for ratio metrics and bootstrap confidence intervals",
-    "",
-    "https://matheusfacure.github.io/python-causality-handbook/landing-page.html"
-   ],
-   [
-    "Ship or no-ship decisions with guardrails and trade-offs",
-    "",
-    "https://www.youtube.com/watch?v=hEzpiDuYFoE"
+    "Decide with messy results",
+    "The main number is up, complaints are up too. Done when you've written a yes or no and defended it.",
+    "https://exp-platform.com/"
    ]
   ]
  },
@@ -1568,89 +1144,326 @@ Object.assign(SKILLS, {
   ],
   "steps": [
    [
-    "Reading files, JSON and APIs with SQL and Python",
-    "",
+    "Pull data from a real web service",
+    "Weather, films, anything free. Done when today's data is in a table.",
     "https://dlthub.com/docs/tutorial/education"
    ],
    [
-    "Batch vs streaming processing",
-    "",
-    "https://developer.confluent.io/courses/apache-kafka/events/"
-   ],
-   [
-    "ETL vs ELT and why cloud warehouses made ELT the default",
-    "",
-    ""
-   ],
-   [
-    "Source types (databases, APIs, files, SaaS) and the landing or raw zone",
-    "",
-    ""
-   ],
-   [
-    "Docker and Postgres set up locally for pipeline practice",
-    "",
-    ""
-   ],
-   [
-    "Git basics for pipeline code",
-    "",
-    ""
-   ],
-   [
-    "Cron-style scheduling concept",
-    "",
-    "https://crontab.guru/"
-   ],
-   [
-    "DAG concept",
-    "Tasks, dependencies, retries and schedules in Airflow (or Kestra)",
-    "https://airflow.apache.org/docs/apache-airflow/stable/tutorial/fundamentals.html"
-   ],
-   [
-    "Incremental loads with a watermark or cursor",
-    "",
+    "Run it twice without making a mess",
+    "Done when the second run adds no duplicates.",
     "https://dlthub.com/docs/general-usage/incremental-loading"
    ],
    [
-    "Idempotent loads and upserts with MERGE",
-    "",
+    "Load only what's new",
+    "Done when it remembers where it stopped yesterday.",
     "https://dlthub.com/docs/general-usage/incremental-loading"
    ],
    [
-    "Backfills and reruns",
-    "",
-    "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html"
-   ],
-   [
-    "Schema drift and normalization of nested JSON (dlt-style ingestion)",
-    "",
+    "Handle a column that appears overnight",
+    "Change the data on purpose. Done when nothing breaks.",
     "https://dlthub.com/docs/general-usage/schema-evolution"
    ],
    [
-    "Layered design",
-    "Raw, staging and marts (medallion naming)",
-    "https://docs.getdbt.com/best-practices/how-we-structure/1-guide-overview"
+    "Turn raw tables into clean ones",
+    "Raw, tidy, ready to use. Done when each step is its own query.",
+    "https://learn.getdbt.com/courses/dbt-fundamentals"
    ],
    [
-    "Loading into a warehouse (BigQuery or Snowflake) with partitioning and clustering",
-    "",
+    "Write tests for your data",
+    "No blanks, no repeats, sensible values. Done when bad data stops the run.",
+    "https://learn.getdbt.com/courses/dbt-fundamentals"
+   ],
+   [
+    "Put the steps in order, on a schedule",
+    "Done when it runs tomorrow without you.",
+    "https://airflow.apache.org/docs/apache-airflow/stable/tutorial/fundamentals.html"
+   ],
+   [
+    "Fill in last week",
+    "Done when seven missing days load by themselves.",
+    "https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html"
+   ],
+   [
+    "Make a slow query cheap",
+    "Split a big table by date. Done when you've seen how much less it reads.",
     "https://docs.cloud.google.com/bigquery/docs/partitioned-tables"
    ],
    [
-    "Secrets and configuration handling",
-    "",
-    "https://dlthub.com/docs/general-usage/credentials/"
+    "Batches or a constant stream?",
+    "Done when you've chosen for five real cases and can say why most should be batches.",
+    "https://developer.confluent.io/courses/apache-kafka/events/"
    ],
    [
-    "Logging, alerting and SLAs for pipelines",
-    "",
-    "https://sre.google/workbook/data-processing/"
+    "Feed your film finder with it",
+    "Done when new films turn up in search by themselves.",
+    ""
+   ]
+  ]
+ },
+ "papers": {
+  "track": "ml",
+  "name": "Papers that changed AI",
+  "goal": "You can say what twenty famous papers changed, and what each one left open.",
+  "res": [
+   [
+    "How",
+    "Read a paper in three passes",
+    "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf",
+    "Two pages. The first pass is enough to begin"
    ],
    [
-    "Analytics engineering with dbt",
-    "Models, ref(), materializations, tests and docs",
-    "https://learn.getdbt.com/courses/dbt-fundamentals"
+    "Find",
+    "Daily Papers",
+    "https://huggingface.co/papers",
+    "New ones, picked by the community"
+   ]
+  ],
+  "steps": [
+   [
+    "Paper: Attention Is All You Need",
+    "First pass: title, abstract, figures, conclusion. Done when you can say what they removed, and why that made training faster.",
+    "https://arxiv.org/abs/1706.03762"
+   ],
+   [
+    "Paper: BERT",
+    "First pass: title, abstract, figures, conclusion. Done when you can say how it differs from a GPT.",
+    "https://arxiv.org/abs/1810.04805"
+   ],
+   [
+    "Paper: GPT-3",
+    "First pass: title, abstract, figures, conclusion. Done when you can explain learning from examples in the prompt.",
+    "https://arxiv.org/abs/2005.14165"
+   ],
+   [
+    "Paper: Deep residual learning",
+    "First pass: title, abstract, figures, conclusion. Done when you can draw a shortcut and say what it fixes.",
+    "https://arxiv.org/abs/1512.03385"
+   ],
+   [
+    "Paper: Adam",
+    "First pass: title, abstract, figures, conclusion. Done when you can say what it remembers that plain gradient descent doesn't.",
+    "https://arxiv.org/abs/1412.6980"
+   ],
+   [
+    "Paper: InstructGPT",
+    "First pass: title, abstract, figures, conclusion. Done when you can name its three training stages.",
+    "https://arxiv.org/abs/2203.02155"
+   ],
+   [
+    "Paper: LoRA",
+    "First pass: title, abstract, figures, conclusion. Done when you can work out how many weights it trains for one layer.",
+    "https://arxiv.org/abs/2106.09685"
+   ],
+   [
+    "Paper: Direct Preference Optimization",
+    "First pass: title, abstract, figures, conclusion. Done when you can say what it lets you skip.",
+    "https://arxiv.org/abs/2305.18290"
+   ],
+   [
+    "Paper: Chain of thought",
+    "First pass: title, abstract, figures, conclusion. Done when you can say when it helps and when it doesn't.",
+    "https://arxiv.org/abs/2201.11903"
+   ],
+   [
+    "Paper: Retrieval-augmented generation",
+    "First pass: title, abstract, figures, conclusion. Done when you can compare it with the search you built.",
+    "https://arxiv.org/abs/2005.11401"
+   ],
+   [
+    "Paper: ReAct",
+    "First pass: title, abstract, figures, conclusion. Done when you can write its loop in four lines.",
+    "https://arxiv.org/abs/2210.03629"
+   ],
+   [
+    "Paper: Chinchilla",
+    "First pass: title, abstract, figures, conclusion. Done when you can say what most models were doing wrong.",
+    "https://arxiv.org/abs/2203.15556"
+   ],
+   [
+    "Paper: DeepSeek-R1",
+    "First pass: title, abstract, figures, conclusion. Done when you can say what the reward was.",
+    "https://arxiv.org/abs/2501.12948"
+   ],
+   [
+    "Paper: Distilling a neural network",
+    "First pass: title, abstract, figures, conclusion. Done when you can say why soft answers teach more than right answers.",
+    "https://arxiv.org/abs/1503.02531"
+   ],
+   [
+    "Paper: GPTQ",
+    "First pass: title, abstract, figures, conclusion. Done when you can say why plain rounding isn't enough.",
+    "https://arxiv.org/abs/2210.17323"
+   ],
+   [
+    "Paper: PagedAttention, the idea behind vLLM",
+    "First pass: title, abstract, figures, conclusion. Done when you can explain it using a computer's memory pages.",
+    "https://arxiv.org/abs/2309.06180"
+   ],
+   [
+    "Paper: Vision Transformer",
+    "First pass: title, abstract, figures, conclusion. Done when you can say how a picture becomes tokens.",
+    "https://arxiv.org/abs/2010.11929"
+   ],
+   [
+    "Paper: CLIP",
+    "First pass: title, abstract, figures, conclusion. Done when you can say how it labels things it was never trained to label.",
+    "https://arxiv.org/abs/2103.00020"
+   ],
+   [
+    "Paper: RT-2, a robot that reads the web",
+    "First pass: title, abstract, figures, conclusion. Done when you can say how a movement becomes a token.",
+    "https://arxiv.org/abs/2307.15818"
+   ],
+   [
+    "Paper: OpenVLA",
+    "First pass: title, abstract, figures, conclusion. Done when you can say which part you'd shrink first, and what might break.",
+    "https://arxiv.org/abs/2406.09246"
+   ]
+  ]
+ },
+ "tinydb": {
+  "track": "proj",
+  "name": "Build a small database in C",
+  "goal": "A database that saves to disk and finds rows with a B-tree, written by you.",
+  "res": [
+   [
+    "Main",
+    "Let's Build a Simple Database",
+    "https://cstack.github.io/db_tutorial/",
+    "Free, in C, one small piece at a time"
+   ]
+  ],
+  "steps": [
+   [
+    "Make a prompt that listens",
+    "Part 1. Done when .exit closes it and anything else gets a clear reply.",
+    "https://cstack.github.io/db_tutorial/parts/part1.html"
+   ],
+   [
+    "Understand insert and select",
+    "Part 2. Done when it recognises both, even though neither does anything yet.",
+    "https://cstack.github.io/db_tutorial/parts/part2.html"
+   ],
+   [
+    "Keep rows in memory",
+    "Part 3. Done when you can add two rows and print them back.",
+    "https://cstack.github.io/db_tutorial/parts/part3.html"
+   ],
+   [
+    "Test it, and find your first bugs",
+    "Part 4. Done when a name that's too long gets an error instead of a crash.",
+    "https://cstack.github.io/db_tutorial/parts/part4.html"
+   ],
+   [
+    "Save it to disk",
+    "Part 5. Done when your rows are still there after you close it.",
+    "https://cstack.github.io/db_tutorial/parts/part5.html"
+   ],
+   [
+    "Add a cursor",
+    "Part 6. Done when you can say why the rest of the code no longer cares where rows live.",
+    "https://cstack.github.io/db_tutorial/parts/part6.html"
+   ],
+   [
+    "Draw a B-tree on paper",
+    "Part 7, no code. Done when you've added ten numbers and split a node by hand.",
+    "https://cstack.github.io/db_tutorial/parts/part7.html"
+   ],
+   [
+    "Store rows in a leaf",
+    "Part 8. Done when you can say what every byte at the start of a page is for.",
+    "https://cstack.github.io/db_tutorial/parts/part8.html"
+   ],
+   [
+    "Keep rows sorted, refuse repeats",
+    "Part 9. Done when the same id twice gives an error.",
+    "https://cstack.github.io/db_tutorial/parts/part9.html"
+   ],
+   [
+    "Split a full leaf",
+    "Part 10. Done when row 14 no longer breaks it.",
+    "https://cstack.github.io/db_tutorial/parts/part10.html"
+   ],
+   [
+    "Search the tree",
+    "Part 11. Done when it finds a row by walking down, not by reading everything.",
+    "https://cstack.github.io/db_tutorial/parts/part11.html"
+   ],
+   [
+    "Read across many leaves",
+    "Part 12. Done when select prints every row in order.",
+    "https://cstack.github.io/db_tutorial/parts/part12.html"
+   ],
+   [
+    "Time it against reading everything",
+    "Your own experiment. Done when you have a chart of rows against time.",
+    ""
+   ],
+   [
+    "Explain what a database really does",
+    "Two minutes, from typing insert to bytes on disk. Record it.",
+    ""
+   ]
+  ]
+ },
+ "opensource": {
+  "track": "proj",
+  "name": "Your first open-source fix",
+  "goal": "One change of yours, accepted into a project other people use.",
+  "res": [
+   [
+    "Guide",
+    "How to contribute",
+    "https://opensource.guide/how-to-contribute/",
+    "Start here"
+   ],
+   [
+    "Find",
+    "Good First Issue",
+    "https://goodfirstissue.dev/",
+    "Small jobs that welcome beginners"
+   ]
+  ],
+  "steps": [
+   [
+    "Read a stranger's pull request",
+    "Pick a merged one. Done when you've written what it changes and one question you'd ask.",
+    "https://github.com/fastapi/fastapi/pulls?q=is%3Apr+is%3Amerged"
+   ],
+   [
+    "Practise the whole loop once",
+    "A repo made for practising. Done when your name is in it.",
+    "https://github.com/firstcontributions/first-contributions"
+   ],
+   [
+    "Choose a project you already use",
+    "Done when you've picked one where people replied this month.",
+    "https://goodfirstissue.dev/"
+   ],
+   [
+    "Run its tests on your machine",
+    "Done when they pass before you've changed anything.",
+    "https://opensource.guide/how-to-contribute/"
+   ],
+   [
+    "Find one small thing to fix",
+    "A confusing line in the docs counts. Done when you can show the problem to someone.",
+    "https://goodfirstissue.dev/"
+   ],
+   [
+    "Fix it, with a test",
+    "Done when the test fails without your change and passes with it.",
+    ""
+   ],
+   [
+    "Send it and explain why",
+    "Short and friendly: the problem, the fix, how you checked. Done when it's open.",
+    "https://docs.github.com/en/pull-requests/collaborating-with-pull-requests"
+   ],
+   [
+    "Answer the review",
+    "Done when every comment has a reply or a change.",
+    "https://google.github.io/eng-practices/review/reviewer/looking-for.html"
    ]
   ]
  }

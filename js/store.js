@@ -5,7 +5,11 @@ const KEY = "arzooOS_v9", OLD_KEY = "careerOS_state_v1";
 const Store = {
   d: {}, listeners: [], status: "off",
   load() { try { this.d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { this.d = {}; } },
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); return true; } catch { return false; } },
+  save() {
+    /* another tab may have saved something newer: keep it */
+    try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; for (const k in s) if (Array.isArray(s[k]) && (!this.d[k] || s[k][1] > this.d[k][1])) this.d[k] = s[k]; } catch { }
+    try { localStorage.setItem(KEY, JSON.stringify(this.d)); return true; } catch { this.listeners.forEach(f => f("full")); return false; }
+  },
   get(k) { const r = this.d[k]; return r ? r[0] : null; },
   put(k, v, t) { this.d[k] = [v, t || Math.max(Date.now(), (this.d[k] ? this.d[k][1] : 0) + 1)]; this.save(); if (!t) Sync.soon(); },
   del(k) { if (this.d[k]) this.put(k, null); },

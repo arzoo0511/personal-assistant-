@@ -11,7 +11,7 @@ const L = {
   deep: "https://www.youtube.com/watch?v=7xTGNNLPyMI", b1: "https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi",
   cme: "https://www.youtube.com/playlist?list=PLakGfbKCei80", tex: "https://poloclub.github.io/transformer-explainer/", viz: "https://bbycroft.net/llm",
   ill: "https://jalammar.github.io/illustrated-transformer/", z2h: "https://karpathy.ai/zero-to-hero.html",
-  math: "https://www.ets.org/pdfs/gre/gre-math-review.pdf", greg: "https://www.gregmat.com/", voc: "https://gre.magoosh.com/flashcards/vocabulary",
+  math: "https://www.ets.org/pdfs/gre/gre-math-review.pdf", greg: "https://www.gregmat.com/",
   pp: "https://www.ets.org/gre/test-takers/general-test/prepare/powerprep.html",
   corey: "https://www.youtube.com/playlist?list=PL-osiE80TeTsak-c-QsVeg0YYG_0TeyXI", fa: "https://fastapi.tiangolo.com/tutorial/",
   fbp: "https://github.com/zhanymkanov/fastapi-best-practices", fst: "https://github.com/fastapi/full-stack-fastapi-template",
@@ -40,32 +40,41 @@ const AREAS = {
 const LANES = {
   dsa:   { area: "dsa",   mins: 45, skills: ["dsa", "databases", "networks", "os"] },
   ml:    { area: "ml",    mins: 45, skills: ["ml", "nn", "gpt", "finetune", "vision"] },
-  idea:  { area: "ml",    mins: 45, skills: ["inside"] },
+  idea:  { area: "ml",    mins: 45, skills: ["inside", "papers"] },
   apps:  { area: "apps",  mins: 45, skills: ["fastapi", "evals", "agents", "security", "sysdesign"] },
   data:  { area: "data",  mins: 45, skills: ["sql", "stats", "abtest", "pipelines"] },
   infra: { area: "infra", mins: 45, skills: ["docker", "aws", "monitor", "k8s", "serving"] },
   robot: { area: "robot", mins: 45, skills: ["linux", "ros2", "robotvision", "nav", "robotlearn", "niche"] },
+  small: { area: "robot", mins: 60, skills: ["nichestart"] },
   gre:   { area: "gre",   mins: 45, skills: ["gre"] },
   proj:  { area: "proj",  mins: 60, skills: ["nova"] },
+  side:  { area: "proj",  mins: 60, skills: ["films", "carlab", "tinydb", "opensource"] },
   exp:   { area: "proj",  mins: 60, skills: ["experiments"] }
 };
 
-const ROTATE = { 0: "infra", 1: "apps", 2: "data", 3: "infra", 4: "apps", 5: "data", 6: "robot" };
+/* two turns a day for the tracks that share a place. Robotics and infrastructure get as much as the rest. */
+const ROTATE = { 0: ["infra", "robot"], 1: ["apps", "apps"], 2: ["data", "data"], 3: ["infra", "infra"], 4: ["robot", "robot"], 5: ["apps", "data"], 6: ["robot", "infra"] };
+/* "stale" is whichever study track has waited longest. */
 const SIZES = {
-  full:  { name: "Full day", hint: "about 10 hours", lanes: ["dsa", "dsa", "ml", "ml", "rot", "rot", "gre", "idea", "proj", "proj", "proj", "exp"] },
-  busy:  { name: "Busy day", hint: "about 4 hours", lanes: ["dsa", "ml", "gre", "proj", "proj"] },
-  rough: { name: "Rough day", hint: "about 1 hour, and it still counts", mins: 30, lanes: ["dsa", "idea"] },
-  light: { name: "Light day", hint: "catch up and look back", lanes: ["catch", "dsa", "masters", "review"] }
+  full:  { name: "Full day", hint: "about 10 hours", lanes: ["idea", "proj", "words", "dsa", "ml", "gre", "rot", "side", "dsa", "ml", "rot", "proj", "exp"] },
+  busy:  { name: "Busy day", hint: "about 4 hours", lanes: ["idea", "proj", "words", "dsa", "gre", "stale"] },
+  rough: { name: "Rough day", hint: "about 40 minutes, and it still counts", mins: 20, lanes: ["say", "words", "easy"] },
+  light: { name: "Light day", hint: "catch up and look back", lanes: ["small", "words", "dsa", "catch", "review"] }
 };
 const SPECIAL = {
+  /* the rough day: nothing new, nothing hard */
+  say: { area: "ml", mins: 10, title: "Explain one thing you already know, out loud", detail: "One minute. No notes, no lecture." },
+  words: { area: "gre", mins: 10, title: "GRE words, 10 minutes", detail: "Ten new ones, and the ones you're about to forget.", tab: "gre" },
+  easy: { area: "dsa", mins: 20, title: "Redo one problem you've already solved", detail: "Pick the one you liked." },
   /* used when the project steps run out, so the building hours never vanish */
-  grep: { area: "gre", mins: 45, title: "GRE practice: redo your mistakes, then a mixed set", detail: "Then 10 new words.", tab: "gre" },
+  grep: { area: "gre", mins: 45, title: "GRE: redo your mistakes, then one timed set", detail: "15 maths questions in 26 minutes, or 15 verbal in 23. Swap each day.", url: L.greg },
   explain: { area: "ml", mins: 45, title: "Explain one AI idea out loud for two minutes", detail: "Pick something you learned lately. Record it and listen back.", tab: "skills" },
+  paper: { area: "ml", mins: 45, title: "Read one new AI paper, first pass", detail: "Choose one that catches your eye. Done when you can say what's new in three sentences.", url: "https://huggingface.co/papers" },
   own1: { area: "proj", mins: 60, title: "My next project: decide the next small piece, then build it", detail: "Add the project in Projects if it isn't there yet.", tab: "projects" },
   own2: { area: "proj", mins: 60, title: "My next project: keep building", detail: "", tab: "projects" },
   own3: { area: "proj", mins: 60, title: "My next project: test it, then write down what changed", detail: "", tab: "projects" },
   ownx: { area: "proj", mins: 60, title: "Try something small and new", detail: "One hour. It's allowed to fail.", tab: "projects" },
-  catch:   { area: "other", mins: 60, title: "Catch up on whatever you most want to finish", detail: "Open AI Skills and tick off anything you like." },
+  catch:   { area: "other", mins: 0, title: "Catch up on whatever you most want to finish", detail: "Open AI Skills and tick off anything you like." },
   masters: { area: "other", mins: 60, title: "Master's research", detail: "Look into one country or one college and write down what you found.", tab: "masters" },
   review:  { area: "other", mins: 20, title: "Weekly look back", detail: "Three quick questions in Progress.", tab: "progress" }
 };
@@ -97,7 +106,7 @@ const dsaSteps = [
 DSA.forEach(([p, list], i) => {
   if (i) dsaSteps.push([`New pattern: ${p}`, "Read the short page on it, then watch one walkthrough. Write down how you'd recognise this pattern.", L.tih]);
   list.split("|").forEach(n => dsaSteps.push([`Solve ${n}`, `${p}. ${TRY}`, L.nc]));
-  dsaSteps.push([`Redo two from ${p}`, "Pick the two that hurt most. No looking until you're done.", L.nc]);
+  dsaSteps.push([`Redo two from ${p}`, i ? "One from this pattern and one from an earlier one. Name the pattern before you code." : "Pick the two that hurt most. No looking until you're done.", L.nc]);
 });
 
 const FROM_BLANK = "Write it yourself in Colab. Ask AI to explain, not to solve.";
@@ -109,7 +118,7 @@ const SKILLS = {
     steps: dsaSteps },
 
   ml: { track: "ml", name: "Hands-on machine learning", goal: "Two models written from scratch and one Kaggle entry.",
-    res: [["Main", "scikit-learn course", L.sk, "Lessons, code and exercises in your browser"], ["Watch first", "StatQuest", L.sq, "Short, funny, very clear"], ["Stanford", "CS229, Spring 2022", L.cs229, "The maths underneath"], ["Book", "Introduction to Statistical Learning (free PDF)", L.islp, "The classic. Get the Python edition"], ["Repo", "Homemade Machine Learning", "https://github.com/trekhleb/homemade-machine-learning", "Algorithms from scratch, to compare with yours"], ["Tool", "Google Colab", L.colab, "Run code online, not on your PC"]],
+    res: [["Main", "scikit-learn course", L.sk, "Lessons, code and exercises in your browser"], ["Watch first", "StatQuest", L.sq, "Short, funny, very clear"], ["Stanford", "CS229, Spring 2022", L.cs229, "The maths underneath"], ["Book", "Introduction to Statistical Learning (free PDF)", L.islp, "The classic. Get the Python edition"], ["Practise", "Deep-ML", "https://www.deep-ml.com/problems", "Small from-scratch problems, checked in your browser"], ["Repo", "Homemade Machine Learning", "https://github.com/trekhleb/homemade-machine-learning", "Algorithms from scratch, to compare with yours"], ["Tool", "Google Colab", L.colab, "Run code online, not on your PC"]],
     steps: [
       ["StatQuest video 1, then half of CS229 lecture 1", "Get the big picture. Don't worry about the maths yet.", L.cs229],
       ["Open the scikit-learn course and run the first notebook", "Use the rocket icon to run it online.", L.sk],
@@ -118,10 +127,8 @@ const SKILLS = {
       ["StatQuest 9 and 10: fitting a line", "Linear regression, clearly explained.", L.sq],
       ["Code linear regression from scratch, part 1", "Make a prediction and measure how wrong it is. " + FROM_BLANK, L.colab],
       ["CS229 lecture 2, up to gradient descent", "Pause and redraw the picture whenever he draws one.", L.cs229],
-      ["Code linear regression from scratch, part 2", "Add gradient descent and watch the error fall. " + FROM_BLANK, L.colab],
+      ["Code linear regression from scratch, part 2", "Add gradient descent and watch the error fall. Then check your numbers against scikit-learn's. " + FROM_BLANK, L.colab],
       ["Finish CS229 lecture 2, then StatQuest 56", "Gradient descent, step by step.", L.sq],
-      ["Compare your line with scikit-learn's", "Same data, two models. Are the numbers close?", L.colab],
-      ["Read chapter 3 of the ISL book, first half", "Linear regression in plain words.", L.islp],
       ["scikit-learn course: your first model on number columns", "Do the exercise before opening the answer.", L.sk],
       ["scikit-learn course: words and numbers in one pipeline", "Learn why the steps are chained together.", L.sk],
       ["Tidy your regression notebook and put it on GitHub", "Add five lines explaining it to a stranger.", ""],
@@ -131,20 +138,16 @@ const SKILLS = {
       ["scikit-learn course: overfitting and underfitting", "Which one is your model doing?", L.sk],
       ["CS229 lecture 10, second half", "Write the main idea in one sentence.", L.cs229],
       ["Code cross-validation by hand", "Split the data yourself. No helper function. " + FROM_BLANK, L.colab],
-      ["Read chapter 2 of the ISL book", "The trade-off that explains most of machine learning.", L.islp],
       ["scikit-learn course: validation and learning curves", "Learn to read the shape of the curve.", L.sk],
-      ["scikit-learn course: do the exercises you skipped", "", L.sk],
       ["Draw a learning curve for a dataset you like", "Would more data help? How can you tell?", L.colab],
-      ["Rewrite gradient descent from blank", "No peeking. If you get stuck, that's what to review.", L.colab],
       ["Explain overfitting out loud", "Two minutes, as if to a friend who doesn't code.", ""],
       ["StatQuest 3 and 4: what counts as correct", "Confusion matrix, sensitivity and specificity.", L.sq],
       ["Code precision and recall by hand", "When is 99% accuracy useless?", L.colab],
       ["StatQuest 16 and 17: logistic regression", "Predicting yes or no.", L.sq],
       ["Code logistic regression from scratch, part 1", "The S-shaped curve and the error. " + FROM_BLANK, L.colab],
       ["CS229 lecture 3, first half", "", L.cs229],
-      ["Code logistic regression from scratch, part 2", "Train it and draw the boundary. " + FROM_BLANK, L.colab],
+      ["Code logistic regression from scratch, part 2", "Train it and draw the boundary. Then put your score beside scikit-learn's. " + FROM_BLANK, L.colab],
       ["CS229 lecture 3, second half", "", L.cs229],
-      ["Compare your classifier with scikit-learn's", "Put both results in one small table.", L.colab],
       ["StatQuest 23 and 25: ROC curves and ridge", "", L.sq],
       ["Code an ROC curve by hand", "Move the cut-off and watch the trade-off.", L.colab],
       ["StatQuest 26 and 27: lasso, and ridge against lasso", "", L.sq],
@@ -153,9 +156,11 @@ const SKILLS = {
       ["Train a decision tree and draw it", "Can you follow one prediction down the tree?", L.colab],
       ["StatQuest 52 and 59: random forests and boosting", "Why many weak trees beat one clever tree.", L.sq],
       ["Compare one tree, a forest and boosting", "Same data, three scores.", L.colab],
+      ["Group things without labels", "K-means, from scratch. Done when it finds three groups you planted.", "https://www.youtube.com/watch?v=4b5d3muPQmA"],
+      ["Squash many columns into two", "PCA, by hand in NumPy. Done when your plot matches scikit-learn's.", "https://www.youtube.com/watch?v=FgakZw6K1QQ"],
+      ["Build a spam filter that counts words", "Naive Bayes, from scratch. Done when it catches spam that \"never spam\" would miss.", "https://www.youtube.com/watch?v=O2L2Uv9pdDA"],
       ["CS229 lecture 11, first half", "Advice on applying machine learning.", L.cs229],
       ["Kaggle House Prices: join and explore", "Find the three columns that seem to matter most.", L.kag],
-      ["CS229 lecture 11, second half", "", L.cs229],
       ["Kaggle House Prices: clean the data", "Deal with missing values and explain each choice.", L.kag],
       ["scikit-learn course: tuning a model's settings", "", L.sk],
       ["Kaggle House Prices: send your first entry", "The score doesn't matter. Sending it does.", L.kag],
@@ -183,6 +188,14 @@ const SKILLS = {
       ["What happens when you press Enter in a chatbot?", "3Blue1Brown, chapter 5.", L.b1],
       ["What is attention?", "3Blue1Brown, chapter 6. The big one.", L.b1],
       ["Where does a model keep facts?", "3Blue1Brown, chapter 7.", L.b1],
+      ["What does a matrix do to space?", "11 minutes. Done when you can sketch what [[2,0],[0,1]] does to a square.", "https://www.youtube.com/watch?v=kYB8IZa5AuE"],
+      ["Why does AI use dot products everywhere?", "Read about lengths and angles in chapter 3. Done when you've written cosine similarity in NumPy.", "https://mml-book.github.io/"],
+      ["What is an eigenvector?", "17 minutes. Done when you've found one by hand and checked it in NumPy.", "https://www.youtube.com/watch?v=PFDu9oVAE-g"],
+      ["What does the chain rule say?", "16 minutes. Done when a slope you worked out by hand matches a tiny nudge in code.", "https://www.youtube.com/watch?v=YG15m2VwSjA"],
+      ["Where does the gradient formula come from?", "Work it out for a straight line, on paper. Done when it matches the code you wrote.", "https://explained.ai/matrix-calculus/"],
+      ["What does Bayes' rule really say?", "15 minutes. Done when you can explain why a positive test can still mean \"probably healthy\".", "https://www.youtube.com/watch?v=HZGCoVF3YvM"],
+      ["Why squared error for numbers, and log loss for yes or no?", "Read about maximum likelihood in chapter 8. Done when you've worked one out on paper.", "https://mml-book.github.io/"],
+      ["How do you read a research paper?", "Three passes, two pages. Done when you've done the first pass on one paper.", "https://web.stanford.edu/class/ee384m/Handouts/HowtoReadPaper.pdf"],
       ["What does temperature change?", "Move the slider in Transformer Explainer and watch.", L.tex],
       ["What is inside a small GPT?", "Follow one token through LLM Visualization.", L.viz],
       ["What are embeddings?", "CME 295 lecture 1, first third.", L.cme],
@@ -225,6 +238,7 @@ const SKILLS = {
       ["FastAPI part 10: login, second half", "What is inside a JWT?", L.corey],
       ["FastAPI part 11: who is allowed to do what", "", L.corey],
       ["FastAPI part 15: PostgreSQL and migrations", "", L.corey],
+      ["FastAPI part 15: migrations, second half", "", L.corey],
       ["Add login to your tiny API", "From blank, using only the docs.", L.fa],
       ["Explain every file in your API", "Out loud, one sentence each.", ""],
       ["FastAPI part 17: testing, first half", "", L.corey],
@@ -276,63 +290,115 @@ const SKILLS = {
     steps: [
       ["Linux Journey: Command Line", "Type everything. Don't just read.", L.lj],
       ["Linux Journey: Text-Fu", "Pipes are the clever part.", L.lj],
-      ["MIT Missing Semester, lecture 1", "Introduction to the shell.", L.mit],
+      ["Git, properly", "The first 40 minutes. Done when you've made a branch, caused a conflict and fixed it.", "https://www.youtube.com/watch?v=9K8lB61dl3Y"],
+      ["MIT Missing Semester, lecture 1", "", L.mit],
+      ["MIT Missing Semester, lecture 1, second half", "", L.mit],
       ["Do the lecture 1 exercises", "", L.mitn],
       ["Linux Journey: users and permissions", "What does chmod 755 mean?", L.lj],
       ["Linux Journey: processes and packages", "", L.lj],
-      ["MIT Missing Semester, lecture 2", "The command-line environment.", L.mit],
+      ["MIT Missing Semester, lecture 2", "", L.mit],
+      ["MIT Missing Semester, lecture 2, second half", "", L.mit],
       ["Bandit levels 0 to 5", "The game begins.", L.ban],
       ["Bandit levels 6 to 8", "", L.ban],
-      ["Bandit levels 9 and 10, then explain your favourite trick", "", L.ban]
+      ["Bandit levels 9 and 10, then explain your favourite trick", "", L.ban],
+      ["Find a bug without using print", "The first 40 minutes. Done when a breakpoint showed you the bug.", "https://www.youtube.com/watch?v=8VYT9TcUmKs"],
+      ["Make your code easy to read", "The first 40 minutes. Done when a formatter and a type checker both run on Nova.", "https://www.youtube.com/watch?v=XBiLUNx84CQ"]
     ] },
 
-  gre: { track: "gre", name: "GRE", goal: "Strong basics first. No mock test until they're solid.",
-    res: [["Main", "Official GRE Math Review (PDF)", L.math, "All the maths you need, from the test makers"], ["Lessons", "GregMat", L.greg, "A free account includes the I'm Overwhelmed plan"], ["Words", "Magoosh flashcards", L.voc, "Free, 10 new words a day"], ["Later", "Official POWERPREP tests", L.pp, "Free practice tests. Save them for after the basics"]],
+  gre: { track: "gre", name: "GRE", goal: "Two full practice tests in a row at 328 or more. Aim for maths 168 and verbal 162.",
+    res: [["Maths", "Official GRE Math Review (PDF)", L.math, "Free. Almost everything you need, from the test makers"], ["Verbal", "Official verbal tips", "https://www.ets.org/gre/test-takers/general-test/prepare/content/verbal-reasoning.html", "Free. Every question type, explained"], ["Practice", "GregMat", L.greg, "Free: three full tests and a taste of the plan. Lessons and practice are paid"], ["Later", "Official POWERPREP tests", L.pp, "Two free full tests. Save them for the end"], ["Lessons", "GregMat on YouTube", "https://www.youtube.com/@GregMat", "Free videos"]],
     steps: []
   },
 
   nova: { track: "proj", name: "Rebuild Nova's backend", goal: "Written by you, running with one command, with a walkthrough video.", res: [["Read", "FastAPI docs", L.fa, ""], ["Repo", "FastAPI best practices", L.fbp, ""], ["Repo", "Example Docker setups", L.awc, ""]],
     steps: [
-      ["List every step, from the user speaking to Nova's reply", "Open the code and follow it. Write what really happens.", ""],
-      ["Draw Nova as a diagram", "Boxes and arrows, on paper or online.", ""],
-      ["Mark every part you couldn't explain", "Those are the parts you'll rebuild first.", ""],
-      ["Decide what the new backend must do", "Five sentences. Anything else is for later.", ""],
-      ["Design your data tables on paper", "What does Nova need to remember?", ""],
-      ["List your API routes on paper", "For each one: what goes in, what comes out.", ""],
-      ["Create a fresh repo and an empty FastAPI app", "Your first commit.", L.fa],
-      ["Organise the folders and settings", "Keep passwords and keys out of the code.", L.fbp],
-      ["Write the first route and test it by hand", "", L.fa],
-      ["Connect PostgreSQL", "", L.fa],
-      ["Create your first table with a migration", "", ""],
-      ["Save and read one conversation", "", ""],
-      ["Add update and delete", "", ""],
-      ["Add checks for bad input", "What happens with empty or huge messages?", ""],
-      ["Handle errors properly", "Clear messages, and the right status codes.", ""],
-      ["Add lists with pages", "", ""],
-      ["Look back over week 2 and tidy up", "Rename anything confusing.", ""],
-      ["Add sign up", "Never store a plain password.", ""],
-      ["Add login", "", ""],
-      ["Protect the private routes", "Can one user see another's data? Try.", ""],
-      ["Send a message to the AI and get a reply", "", ""],
-      ["Stream the reply word by word", "", ""],
-      ["Remember the conversation", "What happens when it gets too long?", ""],
-      ["Give Nova one tool to use", "", ""],
-      ["Handle a slow or broken AI service", "Time limits, retries and a kind message.", ""],
-      ["Log how long each step takes and what it costs", "", ""],
-      ["Write ten test conversations for Nova", "Include three designed to break it.", ""],
-      ["Score Nova on your ten conversations", "", ""],
-      ["Fix the worst failure and score again", "Keep the before and after.", ""],
-      ["Write tests for your routes", "", ""],
-      ["Write tests for login and permissions", "", ""],
-      ["Write the Dockerfile", "", L.fad],
-      ["Start everything with one command", "", L.awc],
-      ["Run the tests automatically on GitHub", "", ""],
-      ["Write a clear README", "What it does, how to run it, one diagram.", ""],
-      ["Ask someone to run it from your README", "Fix whatever confused them.", ""],
-      ["Record a five-minute walkthrough", "Explain it as if in an interview.", ""],
-      ["Put Nova online", "", ""],
-      ["Get three people to use it and watch them", "Say nothing. Write down where they get stuck.", ""],
-      ["Fix the top problem they found", "", ""]
+      ["List every step, from the user speaking to Nova's reply", "Open the code and follow it. Done when you have a numbered list of what really happens.", "https://excalidraw.com/"],
+      ["Draw Nova as a diagram", "Boxes and arrows. Done when a friend could follow it.", "https://excalidraw.com/"],
+      ["Mark every part you couldn't explain", "Done when each one has a question written beside it. You'll rebuild those first.", ""],
+      ["Decide what the new backend must do", "Done when it fits in five sentences. Anything else is for later.", ""],
+      ["Create a fresh repo and an empty FastAPI app", "Done when the page at /docs opens and your first commit is on GitHub.", L.fa + "first-steps/"],
+      ["Design your data tables on paper", "What does Nova need to remember? Done when every table has a reason to exist.", "https://drawsql.app/"],
+      ["List your API routes on paper", "Done when each one says what goes in and what comes out.", L.fa + "body/"],
+      ["Organise the folders and settings", "Done when no key or password is in the code, or in GitHub's history.", "https://fastapi.tiangolo.com/advanced/settings/"],
+      ["Write the first route and test it by hand", "Send a message, get a fixed reply back. Done when it works from /docs.", L.fa + "body/"],
+      ["Add checks for bad input", "Done when an empty message and a huge one both get a clear error.", L.fa + "handling-errors/"],
+      ["Send a message to the AI and get a reply", "Use whichever AI Nova already uses. Done when your route returns a real answer.", "https://ai.google.dev/gemini-api/docs/text-generation"],
+      ["Stream the reply word by word", "Done when you can see it typing in the terminal.", "https://fastapi.tiangolo.com/advanced/custom-response/"],
+      ["Remember the conversation", "Keep it in a plain list for now. Done when it can answer \"what did I just say?\"", "https://ai.google.dev/gemini-api/docs/text-generation"],
+      ["Handle a chat that gets too long", "Count the tokens and drop or shorten the oldest. Done when a very long chat doesn't crash it.", "https://ai.google.dev/gemini-api/docs/tokens"],
+      ["Handle a slow or broken AI service", "Done when you turn off your internet and Nova says something kind instead of crashing.", "https://www.python-httpx.org/advanced/timeouts/"],
+      ["Give Nova one tool to use", "Something small, like today's date or a sum. Done when it uses the tool only when it should.", "https://ai.google.dev/gemini-api/docs/function-calling"],
+      ["Log how long each step takes and what it costs", "Done when one line per message shows time and tokens.", "https://docs.python.org/3/howto/logging.html"],
+      ["Write ten test conversations for Nova", "Include three designed to break it. Done when each has a clear pass or fail.", "https://hamel.dev/blog/posts/evals/"],
+      ["Score Nova on your ten conversations", "Done when you have a number out of ten and know the worst failure.", "https://hamel.dev/blog/posts/evals/"],
+      ["Fix the worst failure and score again", "Done when you have the before and the after written down.", ""],
+      ["Look back over what you've built and tidy up", "Done when you've renamed anything confusing and deleted what you don't use.", L.fbp],
+      ["Save and read one conversation", "Done when it's still there after you restart the app.", L.fa + "sql-databases/"],
+      ["Add update and delete", "Rename a chat, delete a chat. Done when both work from /docs.", L.fa + "sql-databases/"],
+      ["Add lists with pages", "Done when it shows 20 chats at a time and can fetch the next 20.", L.fa + "query-params/"],
+      ["Handle errors properly", "Done when a missing chat gives 404 and nothing shows a raw crash.", L.fa + "handling-errors/"],
+      ["Add sign up", "Done when the saved password is a hash you can't read.", L.fa + "security/oauth2-jwt/"],
+      ["Add login", "Done when the right password gives you a token and a wrong one gives 401.", L.fa + "security/oauth2-jwt/"],
+      ["Protect the private routes", "Make two users. Done when neither can see the other's chats.", L.fa + "security/get-current-user/"],
+      ["Connect PostgreSQL", "Done when Nova runs on Postgres without changing your routes.", L.fa + "sql-databases/"],
+      ["Create your first table with a migration", "Done when you can add a column, then undo it.", "https://alembic.sqlalchemy.org/en/latest/tutorial.html"],
+      ["Write the Dockerfile", "Done when Nova starts in a container and /docs opens.", L.fad],
+      ["Start everything with one command", "Done when docker compose up starts the app and the database.", "https://docs.docker.com/compose/gettingstarted/"],
+      ["Write tests for your routes", "Done when five tests pass, and one fails if you break a route on purpose.", L.fa + "testing/"],
+      ["Write tests for login and permissions", "Done when a test proves one user can't read another's chat.", L.fa + "testing/"],
+      ["Run the tests automatically on GitHub", "Done when a green tick shows beside your commit.", "https://docs.github.com/en/actions/tutorials/build-and-test-code/python"],
+      ["Write a clear README", "What it does, how to run it, one diagram. Done when it fits on one screen.", "https://www.makeareadme.com/"],
+      ["Ask someone to run it from your README", "Done when they manage without asking you anything.", ""],
+      ["Record a five-minute walkthrough", "Explain it as if in an interview. Done when you'd send it to someone.", ""],
+      ["Put Nova online", "Done when it opens on your phone.", "https://render.com/docs/deploy-fastapi"],
+      ["Get three people to use it and watch them", "Say nothing. Done when you know where each one got stuck.", ""],
+      ["Fix the top problem they found", "Done when the same person gets past it.", ""]
+    ] },
+
+  films: { track: "proj", name: "Film finder: search by mood", goal: "Type \"something warm for a rainy night\" and get good films. Online, with a score that proves it works.",
+    res: [["Data", "5,000 films, on Kaggle", "https://www.kaggle.com/datasets/tmdb/tmdb-movie-metadata", "Free"], ["Read", "Sentence Transformers", "https://www.sbert.net/docs/quickstart.html", "Turns a sentence into numbers"], ["Tool", "Google Colab", L.colab, "Run it online"]],
+    steps: [
+      ["Load 5,000 films and look around", "Done when you've found your favourite film in the table.", "https://www.kaggle.com/datasets/tmdb/tmdb-movie-metadata"],
+      ["Clean the film data", "Keep the title, year, genres and plot. Done when no film is missing a plot.", "https://pandas.pydata.org/docs/user_guide/10min.html"],
+      ["Search films by plain words", "Done when typing \"space\" lists films with that word in the plot.", L.colab],
+      ["Write 20 searches and the films you'd expect", "Use moods, not titles. Done when each has two or three right answers. This is your test.", ""],
+      ["Score the plain search on your 20", "How often is a right film in the top five? Done when you have one number.", L.colab],
+      ["Turn ten plots into embeddings", "Done when two similar films get a higher score than two different ones.", "https://www.sbert.net/docs/quickstart.html"],
+      ["Turn all the plots into embeddings", "Save them to a file. Done when you can load them without waiting again.", "https://www.sbert.net/docs/quickstart.html"],
+      ["Search films by meaning", "Write the similarity yourself, no library. Done when a mood gives sensible films.", "https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"],
+      ["Score the meaning search on the same 20", "Done when you can say which search won, and where it lost.", L.colab],
+      ["Look at every search it got wrong", "Done when you've sorted the misses into two or three kinds.", ""],
+      ["Add filters for year and genre", "Done when \"a funny film from the 90s\" works.", L.colab],
+      ["Mix the two searches", "Add both scores together. Done when you've tried three mixes on your 20.", L.colab],
+      ["Fix one kind of miss and score again", "Done when you have before and after numbers.", ""],
+      ["Give it a page people can use", "A search box and five films. Done when it runs in Colab.", "https://www.gradio.app/guides/quickstart"],
+      ["Put the film finder online", "Done when a friend opens it on their phone.", "https://huggingface.co/docs/hub/spaces-sdks-gradio"],
+      ["Watch two people search for a film", "Done when you've written down what they typed.", ""],
+      ["Add their searches to your test", "Done when your score covers 30 searches.", ""],
+      ["Let the AI say why it picked each film", "Only from the plot you give it. Done when it never invents a detail.", "https://ai.google.dev/gemini-api/docs/text-generation"],
+      ["Catch it making things up", "Check ten explanations against the plots. Done when you have a count.", "https://hamel.dev/blog/posts/evals/"],
+      ["Write one page about the film finder", "The problem, the score, what failed. Done when it has two numbers in it.", "https://www.makeareadme.com/"],
+      ["Explain the film finder in two minutes", "Out loud, no notes. Then watch one of its picks.", ""]
+    ] },
+
+  carlab: { track: "proj", name: "Shrink a self-driving brain", goal: "A small driving AI, made smaller step by step, with a chart of what breaks first.",
+    res: [["Main", "highway-env", "https://highway-env.farama.org/", "A small motorway where an AI learns to drive. Runs online"], ["Read", "Stable-Baselines3: DQN", "https://stable-baselines3.readthedocs.io/en/master/modules/dqn.html", "Trains the driver"], ["Watch", "MIT: quantization", "https://www.youtube.com/watch?v=Qg_3N8pdK9s", "Why smaller numbers can still work"]],
+    steps: [
+      ["Watch a car drive badly", "Run the simulator with random moves. Done when you've seen a crash.", "https://highway-env.farama.org/quickstart/"],
+      ["Write down what the car sees and can do", "Done when you can name every number that goes in and every move that comes out.", "https://highway-env.farama.org/environments/highway/"],
+      ["Drive with one rule of your own", "If the car ahead is close, slow down. Done when it beats random.", "https://gymnasium.farama.org/introduction/basic_usage/"],
+      ["Measure it over 50 drives", "Crashes, speed, distance. Use the same 50 starts every time. Done when it's one small table.", L.colab],
+      ["Train a small network to drive", "Done when it beats your rule on the same 50 drives.", "https://stable-baselines3.readthedocs.io/en/master/modules/dqn.html"],
+      ["Watch five of its crashes", "Done when you've named the situations it can't handle.", ""],
+      ["Round its numbers to 8 bits", "First work out its size by hand: layers, weights, memory. Then write the rounding yourself. Done when it has driven the same 50.", "https://www.youtube.com/watch?v=Qg_3N8pdK9s"],
+      ["Go down to 4, 3 and 2 bits", "Done when you have a chart of crashes against size.", L.colab],
+      ["Find which crashes are new", "Not just how many. Done when you can finish: \"the small one fails when...\"", ""],
+      ["Shrink one layer at a time", "Done when you know which layer matters most.", L.colab],
+      ["Compare what's inside, before and after", "Same moment, both networks. Done when you've plotted where they disagree.", "https://distill.pub/2020/circuits/zoom-in/"],
+      ["Test your explanation", "Put the important layer back to full size. Done when you've seen whether the skill returns.", L.colab],
+      ["Write it up with your chart", "One page: question, method, what broke, what you're unsure about.", ""],
+      ["Share the code and the page", "Done when a stranger could run it.", "https://www.makeareadme.com/"],
+      ["Explain it in two minutes", "This is the small version of your niche. Record it.", ""]
     ] },
 
   experiments: { track: "proj", name: "Small experiments", goal: "One hour, one idea. It's allowed to fail.", res: [["Tool", "Google Colab", L.colab, "Run it online"]],
@@ -353,8 +419,6 @@ const SKILLS = {
       ["Time a sorted search against a plain search", "Plot it.", L.colab],
       ["Train a model to guess something silly", "", L.colab],
       ["Make a chart that would surprise a friend", "", L.colab],
-      ["Remove one part of a small network and see what breaks", "Your niche starts here.", L.colab],
-      ["Shrink a model's numbers and measure what it loses", "", L.colab],
       ["Give an AI one tool, then trick it into misusing it", "Only on your own project.", ""],
       ["Recreate one chart from a paper you like", "", L.colab],
       ["Build the smallest useful thing you can in an hour", "", ""],
@@ -370,18 +434,25 @@ const SKILLS = {
       ["Play", "Tiktokenizer", "https://tiktokenizer.vercel.app/", "See how text becomes tokens"],
       ["Paper", "Attention Is All You Need", "https://arxiv.org/abs/1706.03762", "Where it began"]],
     steps: [
-      ["Build micrograd, first half", "The first hour.", "https://www.youtube.com/watch?v=VMj-3S1tku0"],
-      ["Build micrograd, second half", "The rest of the video.", "https://www.youtube.com/watch?v=VMj-3S1tku0"],
+      ["Build micrograd, first part", "", "https://www.youtube.com/watch?v=VMj-3S1tku0"],
+      ["Build micrograd, second part", "", "https://www.youtube.com/watch?v=VMj-3S1tku0"],
+      ["Build micrograd, third part", "", "https://www.youtube.com/watch?v=VMj-3S1tku0"],
+      ["Build micrograd, last part", "", "https://www.youtube.com/watch?v=VMj-3S1tku0"],
       ["Build micrograd again from blank", "No video. Compare with this repo when you finish.", "https://github.com/karpathy/micrograd"],
       ["Makemore part 1: predict the next letter", "", "https://karpathy.ai/zero-to-hero.html"],
+      ["Makemore part 1: score how good it is", "", "https://karpathy.ai/zero-to-hero.html"],
+      ["Makemore part 1: do it again with a small network", "", "https://karpathy.ai/zero-to-hero.html"],
       ["Makemore part 2: a small network", "", "https://karpathy.ai/zero-to-hero.html"],
-      ["Makemore part 3: why training goes wrong", "Old but gold: the reasons networks fail to learn.", "https://karpathy.ai/zero-to-hero.html"],
+      ["Makemore part 2: train it better", "", "https://karpathy.ai/zero-to-hero.html"],
+      ["Makemore part 3: why training goes wrong", "", "https://karpathy.ai/zero-to-hero.html"],
+      ["Makemore part 3: batch norm", "", "https://karpathy.ai/zero-to-hero.html"],
       ["Let's build GPT: the simplest version", "The first 40 minutes.", "https://www.youtube.com/watch?v=kCc8FmEb1nY"],
       ["Let's build GPT: add attention", "The middle of the video. Draw it as he goes.", "https://www.youtube.com/watch?v=kCc8FmEb1nY"],
       ["Let's build GPT: finish and train it", "The rest. Train it in Colab.", "https://www.youtube.com/watch?v=kCc8FmEb1nY"],
       ["Train your GPT on text you like", "Song lyrics you wrote, old chats, a favourite old book.", "https://github.com/karpathy/nanoGPT"],
       ["Build the tokenizer", "Play here first, then follow Karpathy's tokenizer video.", "https://tiktokenizer.vercel.app/"],
-      ["Explain your GPT line by line", "Compare your version with this one.", "https://github.com/rasbt/LLMs-from-scratch"]
+      ["Explain your GPT line by line", "Compare your version with this one.", "https://github.com/rasbt/LLMs-from-scratch"],
+      ["Rebuild GPT-2, the opening", "The first 45 minutes. Done when real GPT-2 weights run in your own code.", "https://www.youtube.com/watch?v=l8pRSuU81PU"]
     ] },
   finetune: { track: "ml", name: "Fine-tuning", goal: "A model you fine-tuned, with proof it got better.",
     res: [["Main", "Hugging Face smol course", "https://huggingface.co/learn/smol-course/unit0/1", "Free and hands-on: LoRA, then DPO"],
@@ -480,6 +551,7 @@ const SKILLS = {
       ["Simulator", "Gazebo", "https://gazebosim.org/docs/latest/getstarted/", ""]],
     steps: [
       ["What ROS 2 is and why robots use it", "10 things to know about ROS, 17 minutes.", "https://www.youtube.com/watch?v=KAASuA3_4eg"],
+      ["Write one small thing in C++", "Find the nearest obstacle in a list of points, in Python and in C++. Done when you've timed both.", "https://www.learncpp.com/"],
       ["Nodes and topics", "Do this tutorial, then the one on topics.", "https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Understanding-ROS2-Nodes/Understanding-ROS2-Nodes.html"],
       ["Write a node that talks and one that listens", "Type it yourself. No copying.", "https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Writing-A-Simple-Py-Publisher-And-Subscriber.html"],
       ["Services and actions", "Then the tutorial on actions.", "https://docs.ros.org/en/jazzy/Tutorials/Beginner-CLI-Tools/Understanding-ROS2-Services/Understanding-ROS2-Services.html"],
@@ -540,6 +612,21 @@ const SKILLS = {
       ["What a vision-language-action model is", "Then draw it: eyes, language, hands.", "https://huggingface.co/blog/smolvla"],
       ["Run a small one in a simulator", "Run it online.", "https://huggingface.co/docs/lerobot/smolvla"]
     ] },
+  nichestart: { track: "robot", name: "Your niche, one small step a week", goal: "You've asked your question on a tiny network and can say what you found.",
+    res: [["Read first", "SmolVLA", "https://huggingface.co/blog/smolvla", "A small robot model, explained"], ["MIT", "Quantization", "https://www.youtube.com/watch?v=Qg_3N8pdK9s", "How models get smaller"], ["Read", "Zoom In", "https://distill.pub/2020/circuits/zoom-in/", "What looking inside a network means"]],
+    steps: [
+      ["Train a tiny network on handwritten digits", "Done when it gets over 90% right.", "https://scikit-learn.org/stable/modules/neural_networks_supervised.html"],
+      ["Round its weights to 8, 4, then 2 bits", "Stuck on how? The first 40 minutes of the lecture. Done when you have a chart of accuracy against bits.", "https://colab.research.google.com/", [["Colab", "https://colab.research.google.com/"], ["The lecture", "https://www.youtube.com/watch?v=Qg_3N8pdK9s"]]],
+      ["Which digits break first?", "Compare the mistakes before and after. Done when you can name two digits it now mixes up.", "https://scikit-learn.org/stable/auto_examples/classification/plot_digits_classification.html"],
+      ["See what a robot model is made of", "Read up to the first results. Done when you've drawn its eyes, its language part and its hands.", "https://huggingface.co/blog/smolvla"],
+      ["Find out who has already asked your question", "Read only the abstract and the pictures. Done when you can say what they measured, and what they didn't.", "https://arxiv.org/abs/2606.31382"],
+      ["Read the second closest paper", "Abstract and pictures again. Done when you can say how your question is different.", "https://arxiv.org/abs/2610.20750"],
+      ["Cut out the smallest weights instead", "Remove 30%, 60%, 90%. Done when you know which way of shrinking hurts less.", L.colab],
+      ["What does one neuron care about?", "Read the first half, then find the digit that excites one of your neurons.", "https://distill.pub/2020/circuits/zoom-in/"],
+      ["Did that neuron change when you shrank it?", "Done when you have the same picture for both networks.", L.colab],
+      ["Write half a page on what you found", "What I asked, what I did, what surprised me.", ""],
+      ["Tell someone about it in two minutes", "Done when they ask you a question.", ""]
+    ] },
   niche: { track: "robot", name: "Your niche: what breaks when a robot's AI gets smaller?", goal: "Published work people can check.",
     res: [["Main", "ARENA: looking inside models", "https://learn.arena.education/", "Free exercises that teach the skill"],
       ["Start with", "How to become an interpretability researcher", "https://www.neelnanda.io/mechanistic-interpretability/getting-started", "Neel Nanda's guide"],
@@ -560,15 +647,24 @@ const SKILLS = {
     ] }
 };
 
-/* ---------- GRE steps ---------- */
-[["Arithmetic", "Integers|Fractions|Exponents and roots|Decimals|Real numbers|Ratio|Percent|Exercises, first half|Exercises, second half"],
- ["Algebra", "Expressions|Rules of exponents|Linear equations|Quadratic equations|Inequalities|Functions|Word problems|Coordinate geometry|Graphs of functions|Exercises, first half|Exercises, second half"]
-].forEach(([s, t]) => t.split("|").forEach(x => SKILLS.gre.steps.push([`${s}: ${x[0].toLowerCase() + x.slice(1)}`, "30 minutes of maths, then 10 new words.", L.math])));
-["Mixed arithmetic and algebra practice", "Redo every mistake in your list", "GregMat: start the I'm Overwhelmed plan", "GregMat: next lesson in the plan", "Mixed practice, a little faster", "Explain your three weakest topics out loud"].forEach(t => SKILLS.gre.steps.push([t, "Add mistakes to your list, then 10 new words.", t.startsWith("GregMat") ? L.greg : L.math]));
-[["Geometry", "Lines and angles|Polygons|Triangles|Quadrilaterals|Circles|3-D shapes|Exercises"],
- ["Data analysis", "Reading charts and tables|Averages and spread|Counting methods|Probability|Distributions|Reading examples|Exercises"]
-].forEach(([s, t]) => t.split("|").forEach(x => SKILLS.gre.steps.push([`${s}: ${x[0].toLowerCase() + x.slice(1)}`, "30 minutes of maths, then 10 new words.", L.math])));
-["Verbal: how text completion works", "Verbal: sentence equivalence", "Verbal: reading short passages", "Verbal: reading long passages", "Writing: how the essay is scored", "Writing: plan three essays, write one", "First official practice test, without a timer"].forEach(t => SKILLS.gre.steps.push([t, t.startsWith("First") ? "Only when the basics feel steady. Split it over a few days." : "Then 10 new words.", t.startsWith("First") ? L.pp : L.greg]));
+/* A step waits until the step it needs is finished. */
+const NEEDS = {
+  "Train a small network to drive": "Write the training loop from memory",
+  "Create a fresh repo and an empty FastAPI app": "FastAPI part 1: your first route",
+  "Add checks for bad input": "FastAPI part 3: checking what users send",
+  "Save and read one conversation": "FastAPI part 5: add a database, second half",
+  "Add update and delete": "FastAPI part 6: update and delete",
+  "Add sign up": "FastAPI part 10: login, first half",
+  "Add login": "FastAPI part 10: login, second half",
+  "Protect the private routes": "FastAPI part 11: who is allowed to do what",
+  "Connect PostgreSQL": "FastAPI part 15: PostgreSQL and migrations",
+  "Create your first table with a migration": "FastAPI part 15: migrations, second half",
+  "Write the Dockerfile": "Write your first Dockerfile",
+  "Start everything with one command": "Run an app and a database together",
+  "Write tests for your routes": "FastAPI part 17: testing, first half",
+  "Write tests for login and permissions": "FastAPI part 17: testing, second half"
+};
+
 
 const PREP = [
   ["Open a free Kaggle account", "https://www.kaggle.com/"],

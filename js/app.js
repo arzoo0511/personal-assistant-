@@ -41,25 +41,42 @@ const doneRec = id => Store.get("done:" + id);
 const spKey = (date, n) => `sp:${date}:${n}`;
 const isDone = (id, date) => id[0] === "@" ? !!Store.get(spKey(date, id.slice(1))) : !!doneRec(id);
 const progress = s => { const n = s.ids.filter(doneRec).length; return { n, all: s.ids.length, pct: Math.round(100 * n / s.ids.length) }; };
+const waitsFor = (id, skip) => { const n = NEEDS[STEP[id].title], x = n && BY_TITLE[n]; return x && !doneRec(x) && !(skip && skip.has(x)) ? n : ""; };
 const laneSkills = lane => { const pin = (Store.get("pin:" + lane) || {}).skill, a = LANES[lane].skills; return pin && a.includes(pin) ? [pin, ...a.filter(x => x !== pin)] : a; };
-const nextStep = (lane, skip) => { for (const s of laneSkills(lane)) for (const id of SKILLS[s].ids) if (!doneRec(id) && !skip.has(id)) return id; return null; };
+const nextStep = (lane, skip) => {
+  for (const s of laneSkills(lane)) { const id = SKILLS[s].ids.find(i => !doneRec(i) && !skip.has(i)); if (id && !waitsFor(id, skip)) return id; } // a project waiting for a lesson lets the next project go first
+  return null;
+};
+/* the last day each lane got any time, before today */
+const lastTouch = date => { const by = {}; for (const r of Store.all("done:")) { const s = STEP[r.key.slice(5)]; if (s && !r.skip && r.d < date && r.d > (by[s.lane] || "")) by[s.lane] = r.d; } return by; };
 const activeSkill = lane => laneSkills(lane).find(s => SKILLS[s].ids.some(id => !doneRec(id)));
 
 /* ---------- today's list: built from whatever comes next, so nothing is ever "missed" ---------- */
-const defaultSize = date => parse(date).getDay() === 0 ? "light" : "full";
+/* three days away or more: the first day back is a short one */
+const lastDay = date => entries().map(e => e.d).filter(d => d < date).sort().pop();
+const wasAway = date => { const l = date === today() && lastDay(date); return !!l && daysBetween(l, date) > 2; };
+const defaultSize = date => wasAway(date) ? "rough" : parse(date).getDay() === 0 ? "light" : "full";
 function build(date, size) {
-  const used = new Set(), out = [], did = {};
+  const used = new Set(), out = [], did = {}; let lent = 0, turn = 0;
   Object.keys(Store.d).filter(k => k.startsWith("done:")).forEach(k => {
     const r = Store.d[k], st = STEP[k.slice(5)];
-    if (r[0] && r[0].d === date && st) (did[st.lane] ||= []).push([r[1], st.id]);
+    if (r[0] && !r[0].skip && r[0].d === date && st) (did[st.lane] ||= []).push([r[1], st.id]);
   });
   Object.values(did).forEach(a => a.sort((x, y) => x[0] - y[0]));
   for (let lane of SIZES[size].lanes) {
-    if (lane === "rot") lane = ROTATE[parse(date).getDay()];
+    if (lane === "rot") lane = ROTATE[parse(date).getDay()][turn++ % 2];
+    if (lane === "stale") { const t = lastTouch(date); lane = ["ml", "apps", "data", "infra", "robot"].sort((x, y) => (t[x] || "").localeCompare(t[y] || ""))[0]; }
+    if (lane === "say" && !SKILLS.inside.ids.some(doneRec)) lane = "idea";
+    if (lane === "easy" && !SKILLS.dsa.ids.some(doneRec)) lane = "dsa";
     if (SPECIAL[lane]) { out.push("@" + lane); continue; }
     const id = did[lane] && did[lane].length ? did[lane].shift()[1] : nextStep(lane, used);
     if (id) { used.add(id); out.push(id); continue; }
-    const own = { proj: ["own1", "own2", "own3"], exp: ["ownx"], gre: ["grep"], idea: ["explain"] }[lane];
+    if (lane === "proj") { /* waiting for a lesson: do that lesson, once a day, after another project has had a turn */
+      const w = SKILLS.nova.ids.find(i => !doneRec(i) && !used.has(i)), need = w && waitsFor(w, used), l = need && nextStep(STEP[BY_TITLE[need]].lane, used);
+      if (l && lent++ === 1) { used.add(l); out.push(l); continue; }
+    }
+    if (["proj", "side", "exp"].includes(lane)) { const b = ["proj", "side", "exp"].map(l => nextStep(l, used)).find(Boolean); if (b) { used.add(b); out.push(b); continue; } }
+    const own = { proj: ["own1", "own2", "own3"], side: ["own1", "own2", "own3"], exp: ["ownx"], gre: ["grep"], idea: [parse(date).getDate() % 2 ? "paper" : "explain"] }[lane];
     if (own) { const n = own.find(x => !out.includes("@" + x)); if (n) out.push("@" + n); continue; }
     /* this track is finished: borrow from the study track with the most left */
     const left = l => LANES[l].skills.reduce((a, s) => a + SKILLS[s].ids.filter(i => !doneRec(i) && !used.has(i)).length, 0);
@@ -76,16 +93,26 @@ function plan(date) {
   const extra = build(date, p.size).items.filter(id => isDone(id, date) && !p.items.includes(id));
   return { size: p.size, items: [...p.items.filter(id => id[0] === "@" ? SPECIAL[id.slice(1)] : STEP[id]), ...extra] };
 }
+/* What Start picks: one idea, one thing to build, then whatever has waited longest. So even a short day gets understanding and building. */
+function inOrder(items, date) { // give it the whole day, then filter
+  const seen = {}, t = lastTouch(date), made = items.filter(i => i[0] !== "@" && STEP[i].area === "proj"), build = made.find(i => isDone(i, date)) || made.find(i => !waitsFor(i)), lane = i => i[0] === "@" ? "@" : STEP[i].lane, rank = items.map((i, n) => {
+    if (i === "@words") return { i, key: "1|1|1" };
+    const l = lane(i), k = l === "@" ? 0 : seen[l] = (seen[l] || 0) + 1, first = l === "idea" ? 0 : i === build ? 1 : 2;
+    return { i, key: [i[0] !== "@" && waitsFor(i) ? 9 : l === "@" ? 1 : k, l === "@" ? 2 : first, l === "@" ? "" : first < 2 ? "0" : t[l] || "0", String(n).padStart(3, "0")].join("|") };
+  });
+  return rank.sort((a, b) => a.key < b.key ? -1 : 1).map(x => x.i);
+}
 const savePlan = (date, p) => Store.put("day:" + date, { size: p.size, items: p.items });
-function toggle(id, date) {
+function toggle(id, date, mins) {
   const p = plan(date), size = SIZES[p.size];
   if (date >= startDate() && !Store.get("day:" + date) && p.items.includes(id)) savePlan(date, p);
   if (id[0] === "@") {
     const n = id.slice(1), k = spKey(date, n);
-    Store.get(k) ? Store.del(k) : Store.put(k, { d: date, m: SPECIAL[n].mins, a: SPECIAL[n].area });
+    Store.get(k) ? Store.del(k) : Store.put(k, { d: date, m: mins || SPECIAL[n].mins, a: SPECIAL[n].area, ...(mins ? {} : { e: 1 }) });
   } else {
     const s = STEP[id];
-    doneRec(id) ? Store.del("done:" + id) : Store.put("done:" + id, { d: date, m: p.items.includes(id) && size.mins ? size.mins : LANES[s.lane].mins, a: s.area });
+    const on = !doneRec(id);
+    on ? Store.put("done:" + id, { d: date, m: mins || (p.items.includes(id) && size.mins ? size.mins : LANES[s.lane].mins), a: s.area, ...(mins ? {} : { e: 1 }) }) : Store.del("done:" + id); // e: a guess, because the timer wasn't used
   }
 }
 
@@ -95,9 +122,12 @@ function totals() {
   const by = {}; entries().forEach(e => { const d = by[e.d] ||= { all: 0 }; d.all += e.m; const a = AREAS[e.a] ? e.a : "other"; d[a] = (d[a] || 0) + e.m; }); return by;
 }
 
+/* a skill is finished when there's something to show for it, not when a box is ticked */
+const proofOf = sid => { const k = Store.get("sk:" + sid) || {}, url = ((Store.get("pf:" + sid) || {}).text || "").trim(); return { url, built: !!(k.built || url), said: !!k.said }; };
+
 /* ---------- small pieces ---------- */
 const VIEWS = { today: "Today", skills: "AI Skills", gre: "GRE", projects: "Projects", masters: "Master's", progress: "Progress" };
-let view = "today", area = "all", openD = new Set(), spot = "", editing = "", flash = null;
+let view = "today", area = "all", openD = new Set(), editing = "", flash = null;
 const dot = a => `<span class="dot c${AREAS[a].slot}"></span>`;
 const box = (on, act, attrs, label) => `<button class="box${on ? " on" : ""}" data-act="${act}" ${attrs} role="checkbox" aria-checked="${on}" aria-label="${esc(label)}">${on ? icon("check") : ""}</button>`;
 const more = (key, title, body, cls = "") => `<details class="${cls}" data-d="${esc(key)}" ${openD.has(key) ? "open" : ""}><summary>${title}</summary><div class="d-body">${openD.has(key) ? body() : ""}</div></details>`;
@@ -105,36 +135,37 @@ const area_ = (key, label, ph, rows = 3) => `<label class="field"><span>${label}
 const empty = t => `<p class="empty">${t}</p>`;
 
 const linkRow = s => (s.links || []).length > 1 ? `<div class="links">${s.links.map(([n, u]) => `<a class="btn sm quiet" href="${link(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join("")}</div>` : "";
-function stepRow(id, date, inPlan, showWhere) {
-  const sp = id[0] === "@", s = sp ? { ...SPECIAL[id.slice(1)], url: "" } : STEP[id], on = isDone(id, date), key = (inPlan ? "p-" : "s-") + id;
+/* first: the one row that shows its details. Every other row on Today is just a name until you open it. */
+function stepRow(id, date, inPlan, showWhere, first) {
+  const sp = id[0] === "@", s = sp ? SPECIAL[id.slice(1)] : STEP[id], on = isDone(id, date), wait = !sp && !on && waitsFor(id), skipped = !sp && on && doneRec(id).skip, key = (inPlan ? "p-" : "s-") + id, live = inPlan && !on && date === today();
   const where = sp ? (s.area === "other" ? "Light day" : AREAS[s.area].name) : SKILLS[s.skill].name, u = link(s.url || (!sp && s.area !== "proj" && SKILLS[s.skill].res[0] || [])[2]);
-  return `<li class="step${on ? " did" : ""}${spot === id && inPlan ? " spot" : ""}" id="${inPlan ? "row-" + esc(id) : ""}">
+  const open = s.tab ? `<button class="ib" data-act="go" data-v="${s.tab}" aria-label="Open ${esc(s.title)}">${icon("out")}</button>` : u ? `<a class="ib" href="${u}" target="_blank" rel="noopener" aria-label="Open the resource for ${esc(s.title)}">${icon("out")}</a>` : "";
+  return `<li class="step${on ? " did" : ""}">
     ${box(on, "toggle", `data-id="${esc(id)}"`, s.title)}
     <div class="step-main">
-      ${inPlan || showWhere ? `<div class="tag">${dot(s.area)}${esc(where)}</div>` : ""}
+      ${inPlan || showWhere ? `<div class="tag">${dot(s.area)}${esc(where)}</div>` : ""}${wait ? `<p class="sub">Comes after: ${esc(wait)}</p>` : skipped ? `<p class="sub">You already knew this</p>` : ""}
       ${more(key, `<span class="t">${esc(s.title)}</span>`, () => `
         ${s.detail ? `<p>${esc(s.detail)}</p>` : ""}
-        ${sp ? "" : `${inPlan && !on ? "" : linkRow(s)}${helpBox(id)}${area_("n:" + id, "In my own words", "What did I learn? What still confuses me?")}`}
-        ${inPlan && !on && date === today() ? `<div class="row"><button class="btn sm" data-act="swap" data-id="${esc(id)}">Swap it for something else</button><button class="btn sm quiet" data-act="drop" data-id="${esc(id)}">Not today</button></div>` : ""}`, "plain")}
-      ${inPlan && s.detail && !on ? `<p class="sub">${esc(s.detail)}</p>` : ""}${inPlan && !on ? linkRow(s) : ""}
-      ${inPlan && !on && date === today() && s.area === "gre" && /10 new words/.test(s.detail) ? `<div class="links"><button class="btn sm quiet" data-act="words">Today's words</button></div>` : ""}
+        ${live ? `<div class="row"><button class="btn sm" data-act="focus" data-id="${esc(id)}">${icon("play")} Start this one</button></div>` : ""}
+        ${sp ? helpBox(id) : `${linkRow(s)}${helpBox(id)}${area_("n:" + id, "In my own words", "What did I learn? What still confuses me?")}`}
+        ${live ? `<div class="row"><button class="btn sm quiet" data-act="swap" data-id="${esc(id)}">Swap it for something else</button><button class="btn sm quiet" data-act="drop" data-id="${esc(id)}">Not today</button>${sp ? "" : `<button class="btn sm quiet" data-act="know" data-id="${esc(id)}">I know this already</button>`}</div>` : ""}`, "plain")}
+      ${first && s.detail ? `<p class="sub">${esc(s.detail)}</p>` : ""}
     </div>
-    <div class="step-side">
-      ${s.tab ? `<button class="ib" data-act="go" data-v="${s.tab}" aria-label="Open ${esc(s.title)}">${icon("out")}</button>` : u ? `<a class="ib" href="${u}" target="_blank" rel="noopener" aria-label="Open the resource for ${esc(s.title)}">${icon("out")}</a>` : ""}
-      ${inPlan && !on && date === today() ? `<button class="ib" data-act="focus" data-id="${esc(id)}" aria-label="Start a timer for ${esc(s.title)}">${icon("play")}</button>` : ""}
-    </div></li>`;
+    <div class="step-side">${inPlan ? "" : open}</div></li>`;
 }
 
 /* ---------- Today ---------- */
 function vToday() {
   const t = today(), st = startDate(), early = t < st, date = early ? st : t, p = plan(date), shown = p.items;
-  const left = shown.filter(i => !isDone(i, date)), n = shown.length - left.length, h = new Date().getHours();
-  const hello = h < 4 ? "Still up" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  const aOf = i => (i[0] === "@" ? SPECIAL[i.slice(1)] : STEP[i]).area, sun = i => i[0] === "@" && aOf(i) === "other", groups = [["Study", i => !sun(i) && aOf(i) !== "proj"], ["Build", i => aOf(i) === "proj"], ["Look back and catch up", sun]];
+  const row = inOrder(shown, date), left = row.filter(i => !isDone(i, date)), did = row.filter(i => isDone(i, date)), n = did.length, h = new Date().getHours();
+  const hello = h < 4 ? "Still up" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening", ul = (a, f) => `<ul class="steps">${a.map((i, k) => stepRow(i, date, true, false, f && !k)).join("")}</ul>`;
   const mine = Store.all("task:").filter(x => !x.done || x.done === t).sort((a, b) => a.c - b.c);
-  const list = groups.map(([name, f]) => { const g = shown.filter(f); return g.length ? `<section class="card"><h2>${name} <small>${g.filter(i => isDone(i, date)).length} of ${g.length}</small></h2><ul class="steps">${g.map(i => stepRow(i, date, true)).join("")}</ul></section>` : ""; }).join("");
-  const own = `<section class="card"><h2>My own list</h2>${mine.length ? `<ul class="steps">${mine.map(x => `<li class="step${x.done ? " did" : ""}">${box(!!x.done, "task", `data-key="${esc(x.key)}"`, x.text)}<div class="step-main"><span class="t">${esc(x.text)}</span></div><div class="step-side"><button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.text)}">${icon("x")}</button></div></li>`).join("")}</ul>` : empty("Anything else on your mind? Put it here so you can stop holding it in your head.")}
-    <form class="inline" data-form="task"><input name="text" required maxlength="200" placeholder="Add something" aria-label="Add something to your list"><button class="btn">Add</button></form></section>`;
+  /* three rows at a time. The rest of the day is there, folded. */
+  const list = `<section class="card"><h2>${early ? "How it begins" : left.length ? "Next up" : "Today"}</h2>${left.length ? ul(left.slice(0, 3), true) : `<p>All done. The evening is yours.</p>`}
+    ${left.length > 3 ? more("rest", `${left.length - 3} more after that`, () => ul(left.slice(3))) : ""}${n ? more("didtoday", `Done today (${n})`, () => ul(did)) : ""}</section>`;
+  const care = early ? "" : `<ul class="steps">${[["move", "Move for an hour"], ["me", "Two hours that are just mine"]].map(([k, x]) => `<li class="step${Store.get(k + ":" + t) ? " did" : ""}">${box(!!Store.get(k + ":" + t), "flag", `data-key="${k}:${t}"`, x)}<div class="step-main"><span class="t">${x}</span></div></li>`).join("")}</ul>`;
+  const own = `<section class="card"><h2>${early ? "My own list" : "Just for me"}</h2>${care}${mine.length ? `<ul class="steps">${mine.map(x => `<li class="step${x.done ? " did" : ""}">${box(!!x.done, "task", `data-key="${esc(x.key)}"`, x.text)}<div class="step-main"><span class="t">${esc(x.text)}</span></div><div class="step-side"><button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.text)}">${icon("x")}</button></div></li>`).join("")}</ul>` : ""}
+    <form class="inline" data-form="task"><input name="text" required maxlength="200" placeholder="Anything else on your mind?" aria-label="Add something to your own list"><button class="btn">Add</button></form></section>`;
 
   if (early) {
     const d = daysBetween(t, st);
@@ -144,40 +175,37 @@ function vToday() {
       <section class="card"><h2>Get ready <small>only if you feel like it</small></h2><ul class="steps">${PREP.map(([x, u], i) => `<li class="step${Store.get("prep:" + i) ? " did" : ""}">${box(!!Store.get("prep:" + i), "flag", `data-key="prep:${i}"`, x)}<div class="step-main"><span class="t">${esc(x)}</span></div><div class="step-side">${u ? `<a class="ib" href="${link(u)}" target="_blank" rel="noopener" aria-label="Open the link for: ${esc(x)}">${icon("out")}</a>` : ""}</div></li>`).join("")}</ul></section>
       ${own}<h2 class="between">A look at Day 1</h2><div class="preview">${list}</div>`;
   }
-  const all = n === shown.length && n > 0, last = entries().map(e => e.d).filter(d => d < t).sort().pop(), back = !n && last && daysBetween(last, t) > 2;
-  const mins = shown.filter(i => isDone(i, date)).reduce((a, i) => a + ((i[0] === "@" ? Store.get(spKey(date, i.slice(1))) : doneRec(i)).m || 0), 0);
+  const warm = !n && !Store.get("recall:" + t) && dueCards().length; // one Start button: the warm-up leads straight into the first step
+  const all = n === shown.length && n > 0, back = wasAway(t), got = did.map(i => i[0] === "@" ? Store.get(spKey(date, i.slice(1))) : doneRec(i)), mins = got.reduce((a, r) => a + (r.m || 0), 0);
   return `<header class="hero"><p class="over">${nice(t)} · Day ${daysBetween(st, t) + 1}</p><h1>${hello}, Arzoo</h1>
-    <p class="big">${all ? "That's everything. Well done." : back ? "Good to see you again" : n ? `${n} done, ${left.length} to go` : `${plural(shown.length, "thing")} today, in any order`}</p>
+    <p class="big">${all ? "That's everything. Well done." : n ? `${n} done today` : back ? "Good to see you again" : "One thing at a time"}</p>
     <div class="bar" role="img" aria-label="${n} of ${shown.length} done"><i style="width:${shown.length ? 100 * n / shown.length : 0}%"></i></div>
-    ${back ? `<p>Nothing piled up while you were away. Start with one small thing.</p>` : ""}
-    <div class="row">${left.length ? `<button class="btn light" data-act="startnext">${icon("play")} ${spot ? "Start this one" : n ? "Start the next one" : "Start"}</button><button class="btn ghost" data-act="pick">${icon("dice")} Pick for me</button>` : ""}${back && p.size !== "rough" ? `<button class="btn ghost" data-act="size" data-s="rough">Make it an easy day</button>` : ""}${mins ? `<span class="soft">${hrs(mins)} hours so far</span>` : ""}</div></header>
-    <div class="sizes" role="radiogroup" aria-label="How much have you got today?">${Object.entries(SIZES).map(([k, s]) => `<button role="radio" aria-checked="${p.size === k}" class="${p.size === k ? "on" : ""}" data-act="size" data-s="${k}"><b>${s.name}</b><span>${s.hint}</span></button>`).join("")}</div>
-    <div class="cols"><div>${recallCard()}${list}
-      <form class="inline more-form" data-form="more"><select name="lane" aria-label="Add one more from">${Object.entries(LANES).filter(([k]) => activeSkill(k)).map(([k]) => `<option value="${k}">${esc(SKILLS[activeSkill(k)].name)}</option>`).join("")}</select><button class="btn">Add one more</button></form>${backupNudge()}</div>
-    <div>${treatCard()}${own}
-      <section class="card"><h2>Look after yourself</h2><ul class="steps">${[["move", "Move for an hour"], ["me", "Two hours that are just mine"]].map(([k, x]) => `<li class="step${Store.get(k + ":" + t) ? " did" : ""}">${box(!!Store.get(k + ":" + t), "flag", `data-key="${k}:${t}"`, x)}<div class="step-main"><span class="t">${x}</span></div></li>`).join("")}</ul></section></div></div>`;
+    ${back && p.size === "rough" ? `<p>Nothing piled up while you were away. Today is a short one.</p>` : n >= 4 && !all ? `<p>That already counts as a good day. Got more in you? Keep going.</p>` : ""}
+    <div class="row">${left.length ? warm ? `<button class="btn light" data-act="recall">${icon("play")} Start with a warm-up</button><button class="btn ghost" data-act="startnext">Skip it</button>` : `<button class="btn light" data-act="startnext">${icon("play")} ${n ? "Start the next one" : "Start"}</button>` : ""}${back && p.size === "rough" ? `<button class="btn ghost" data-act="size" data-s="full">I'm up for more</button>` : ""}${mins ? `<span class="soft">${got.some(r => r.e) ? "About " : ""}${hrs(mins)} hours so far</span>` : ""}</div></header>
+    ${more("size", `${SIZES[p.size].name}, ${SIZES[p.size].hint}. <b>Change</b>`, () => `<div class="sizes" role="radiogroup" aria-label="How much have you got today?">${Object.entries(SIZES).map(([k, s]) => `<button role="radio" aria-checked="${p.size === k}" class="${p.size === k ? "on" : ""}" data-act="size" data-s="${k}"><b>${s.name}</b><span>${s.hint}</span></button>`).join("")}</div>`, "daysize")}
+    <div class="cols"><div>${warm ? "" : recallCard()}${list}${backupNudge()}</div><div>${own}${treatCard()}</div></div>`;
 }
 
 /* ---------- Skills ---------- */
 function skillBody(s) {
-  const t = today(), left = s.ids.filter(i => !doneRec(i)), did = s.ids.filter(doneRec), k = Store.get("sk:" + s.id) || {}, lane = s.id === "gre" || SKILLS[s.id].track === "proj" ? "" : LANE_OF[s.id];
+  const t = today(), left = s.ids.filter(i => !doneRec(i)), did = s.ids.filter(doneRec), k = Store.get("sk:" + s.id) || {}, rs = s.res.map(([kind, name, u, why]) => `<li><span class="kind">${esc(kind)}</span><a href="${link(u)}" target="_blank" rel="noopener">${esc(name)}</a>${why ? `<span class="why">${esc(why)}</span>` : ""}</li>`), pf = proofOf(s.id), lane = s.id === "gre" || SKILLS[s.id].track === "proj" ? "" : LANE_OF[s.id];
   const own = Store.all("res:").filter(r => r.skill === s.id), rows = a => `<ul class="steps">${a.map(i => stepRow(i, t, false)).join("")}</ul>`;
   return `<p class="goal"><b>You're there when:</b> ${esc(s.goal)}</p>
-    <h4>Learn from</h4><ul class="res">${s.res.map(([kind, name, u, why]) => `<li><span class="kind">${esc(kind)}</span><a href="${link(u)}" target="_blank" rel="noopener">${esc(name)}</a>${why ? `<span class="why">${esc(why)}</span>` : ""}</li>`).join("")}
-      ${own.map(r => `<li><span class="kind">Mine</span>${link(r.url) ? `<a href="${link(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}<button class="ib" data-act="del" data-key="${esc(r.key)}" aria-label="Remove ${esc(r.name)}">${icon("x")}</button></li>`).join("")}</ul>
+    <h4>Learn from</h4><ul class="res">${rs.slice(0, 3).join("")}
+      ${own.map(r => `<li><span class="kind">Mine</span>${link(r.url) ? `<a href="${link(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}<button class="ib" data-act="del" data-key="${esc(r.key)}" aria-label="Remove ${esc(r.name)}">${icon("x")}</button></li>`).join("")}</ul>${rs.length > 3 ? more("allres-" + s.id, `${rs.length - 3} more if you want variety`, () => `<ul class="res">${rs.slice(3).join("")}</ul>`) : ""}
     ${more("addres-" + s.id, "Add a resource I found", () => `<form class="stack" data-form="res" data-skill="${s.id}"><input name="name" required maxlength="120" placeholder="Name" aria-label="Name"><input name="url" type="url" placeholder="Link (https://…)" aria-label="Link"><button class="btn">Add it</button></form>`)}
     <h4>${left.length ? "Next steps" : "All steps finished"}</h4>${rows(left.slice(0, 6))}
     ${left.length > 6 ? more("later-" + s.id, `Later (${left.length - 6})`, () => rows(left.slice(6))) : ""}
     ${did.length ? more("fin-" + s.id, `Finished (${did.length})`, () => rows(did)) : ""}
     <h4>How well do I know it?</h4><div class="levels" role="radiogroup" aria-label="My level in ${esc(s.name)}">${["New", "Heard of it", "Can follow", "Can do", "Can explain", "Can teach"].map((x, i) => `<button role="radio" aria-checked="${(k.level || 0) === i}" class="${(k.level || 0) === i ? "on" : ""}" data-act="level" data-s="${s.id}" data-n="${i}">${x}</button>`).join("")}</div>
-    <div class="proof"><span>A skill is finished when:</span>${[["built", "I built something with it"], ["said", "I explained it out loud"]].map(([f, x]) => `<div class="tick">${box(!!k[f], "proof", `data-s="${s.id}" data-f="${f}"`, x)}<span>${x}</span></div>`).join("")}</div>
+    <div class="proof"><span>A skill is finished when:</span>${[["built", "I built something with it"], ["said", "I explained it out loud"]].map(([f, x]) => `<div class="tick">${box(pf[f], "proof", `data-s="${s.id}" data-f="${f}"`, x)}<span>${x}</span></div>`).join("")}</div>
     ${area_("skn:" + s.id, "My notes", "Ideas, questions, things to look up")}
     ${lane && left.length && activeSkill(lane) !== s.id ? `<button class="btn sm" data-act="pin" data-s="${s.id}">Put this skill next in my daily list</button>` : ""}`;
 }
 function skillCard(id, open) {
-  const s = SKILLS[id], p = progress(s), k = Store.get("sk:" + id) || {}, fin = p.n === p.all && k.built && k.said, key = "skill-" + id;
+  const s = SKILLS[id], p = progress(s), k = proofOf(id), fin = p.n === p.all && k.built && k.said, key = "skill-" + id;
   if (open && !openD.has("seen-" + key)) { openD.add("seen-" + key); openD.add(key); }
-  return `<section class="card skill">${more(key, `<span class="sk-name">${dot(LANES[LANE_OF[id]].area)}${esc(s.name)}</span><span class="sk-n">${fin ? "Finished" : `${p.n} of ${p.all}`}</span><span class="bar thin c${AREAS[LANES[LANE_OF[id]].area].slot}"><i style="width:${p.pct}%"></i></span>`, () => skillBody(s), "sk")}</section>`;
+  return `<section class="card skill">${more(key, `<span class="sk-name">${dot(LANES[LANE_OF[id]].area)}${esc(s.name)}</span><span class="sk-n">${fin ? "Finished" : p.n === p.all ? "Show it off to finish" : `${p.n} of ${p.all}`}</span><span class="bar thin c${AREAS[LANES[LANE_OF[id]].area].slot}"><i style="width:${p.pct}%"></i></span>`, () => skillBody(s), "sk")}</section>`;
 }
 function vSkills() {
   const tr = ["apps", "ml", "infra", "data", "dsa", "robot"], now = [...new Set(Object.keys(LANES).map(activeSkill))];
@@ -192,18 +220,20 @@ function vSkills() {
 }
 
 /* ---------- GRE ---------- */
+const WHY = ["Didn't know it", "Careless", "Too slow"];
 function vGre() {
-  const words = Store.all("word:").sort((a, b) => b.c - a.c), hard = words.filter(w => !w.ok), miss = Store.all("miss:").sort((a, b) => b.c - a.c), open = miss.filter(m => !m.ok), sc = Store.all("score:").sort((a, b) => b.d.localeCompare(a.d));
+  const words = Store.all("word:").sort((a, b) => b.c - a.c), hard = words.filter(w => !w.ok), miss = Store.all("miss:").sort((a, b) => b.c - a.c), open = miss.filter(m => !m.ok), why = WHY.map(w => [w, miss.filter(m => m.why === w).length]).sort((a, b) => b[1] - a[1])[0], sc = Store.all("score:").sort((a, b) => b.d.localeCompare(a.d));
   const n = Store.all("words:").reduce((a, x) => a + (x.n || 0), 0), q = flash && hard.find(w => w.key === flash.key);
-  return `<header class="top"><h1>GRE</h1><p>One block a day. Basics first, mock tests later.</p></header>${skillCard("gre", true)}
+  return `<header class="top"><h1>GRE</h1><p>One block a day, and ten minutes of words. Basics first, full tests from the summer.</p></header>${skillCard("gre", true)}
     <div class="cols"><section class="card">${wordsCard(n)}
       ${more("ownwords", `My own words${hard.length ? ` (${hard.length} to learn)` : ""}`, () => `${q ? `<div class="flash"><b>${esc(q.w)}</b>${flash.show ? `<p>${esc(q.m)}</p><div class="row"><button class="btn" data-act="knew" data-key="${esc(q.key)}">I knew it</button><button class="btn quiet" data-act="quiz">Show me another</button></div>` : `<button class="btn" data-act="reveal">Show the meaning</button>`}</div>` : hard.length ? `<button class="btn" data-act="quiz">Quiz me on ${plural(hard.length, "word")}</button>` : ""}
       <form class="stack" data-form="word"><input name="w" required maxlength="60" placeholder="Word" aria-label="Word"><input name="m" required maxlength="200" placeholder="Meaning, in your own words" aria-label="Meaning"><button class="btn">Save the word</button></form>
       ${words.length ? `<ul class="plainlist">${words.map(w => `<li><b>${esc(w.w)}</b> ${esc(w.m)} <button class="ib" data-act="del" data-key="${esc(w.key)}" aria-label="Remove ${esc(w.w)}">${icon("x")}</button></li>`).join("")}</ul>` : ""}`)}</section>
-    <section class="card"><h2>Mistakes to redo <small>${open.length}</small></h2>${open.length ? `<ul class="steps">${open.map(m => `<li class="step">${box(false, "fixed", `data-key="${esc(m.key)}"`, "Got it right: " + m.q)}<div class="step-main"><span class="t">${esc(m.q)}</span><p class="sub">${esc(m.why)}</p></div><div class="step-side"><button class="ib" data-act="del" data-key="${esc(m.key)}" aria-label="Remove this mistake">${icon("x")}</button></div></li>`).join("")}</ul>` : empty("When you get one wrong, save it here. Redoing mistakes is the fastest way to improve.")}
-      <form class="stack" data-form="miss"><input name="q" required maxlength="300" placeholder="Which question?" aria-label="Which question?"><input name="why" required maxlength="300" placeholder="Why did I get it wrong?" aria-label="Why did I get it wrong?"><button class="btn">Save the mistake</button></form>
+    <section class="card"><h2>Mistakes to redo <small>${open.length}</small></h2>${open.length ? `<ul class="steps">${open.map(m => `<li class="step">${box(false, "fixed", `data-key="${esc(m.key)}"`, "Got it right: " + m.q)}<div class="step-main"><span class="t">${esc(m.q)}</span><p class="sub">${esc(m.why)}${m.due && m.due > today() ? `. Back on ${nice(m.due, { day: "numeric", month: "short" })}` : ""}</p></div><div class="step-side"><button class="ib" data-act="del" data-key="${esc(m.key)}" aria-label="Remove this mistake">${icon("x")}</button></div></li>`).join("")}</ul>` : empty("Got one wrong? Save it here. It comes back in your warm-up until you've got it.")}
+      <form class="stack" data-form="miss"><input name="q" required maxlength="300" placeholder="The question, or where to find it" aria-label="The question, or where to find it"><div class="chips" role="group" aria-label="Why did I miss it?">${WHY.map((w, i) => `<label class="pick"><input type="radio" name="why" value="${w}" ${i ? "" : "checked"}><span>${w}</span></label>`).join("")}</div><button class="btn">Save the mistake</button></form>
+      ${miss.length > 4 ? `<p class="soft">Your most common reason: <b>${why[0].toLowerCase()}</b>, ${why[1]} of ${miss.length}.</p>` : ""}
       ${miss.length > open.length ? `<p class="soft">${plural(miss.length - open.length, "mistake")} fixed so far.</p>` : ""}
-      <h2>Practice scores</h2>${sc.length ? `<ul class="plainlist">${sc.map(x => `<li><b>${nice(x.d, { day: "numeric", month: "short", year: "numeric" })}</b> Maths ${esc(x.q)}, verbal ${esc(x.v)} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this score">${icon("x")}</button></li>`).join("")}</ul>` : empty("Leave this empty for now. There's no mock test in January.")}
+      <h2>Practice scores</h2>${sc.length ? `<ul class="plainlist">${sc.map(x => `<li><b>${nice(x.d, { day: "numeric", month: "short", year: "numeric" })}</b> Maths ${esc(x.q)}, verbal ${esc(x.v)} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this score">${icon("x")}</button></li>`).join("")}</ul>` : empty("Leave this empty for now. Full tests come after the basics.")}
       ${more("addscore", "Add a score", () => `<form class="stack" data-form="score"><input name="d" type="date" required value="${today()}" aria-label="Date"><input name="q" type="number" min="130" max="170" required placeholder="Maths (130–170)" aria-label="Maths score"><input name="v" type="number" min="130" max="170" required placeholder="Verbal (130–170)" aria-label="Verbal score"><button class="btn">Save the score</button></form>`)}</section></div>`;
 }
 
@@ -218,8 +248,8 @@ function recCard(r, F, kind) {
   return `<div class="rec"><div class="rec-h"><b>${esc(r.name)}</b><span class="pill">${esc(r.status)}</span></div>${F.filter(([n]) => !["name", "status"].includes(n) && r[n]).map(([n, l, t]) => `<p><span class="lab">${l}</span> ${t === "url" ? (link(r[n]) ? `<a href="${link(r[n])}" target="_blank" rel="noopener">Open</a>` : esc(r[n])) : esc(r[n]).replace(/\n/g, "<br>")}</p>`).join("")}<div class="row"><button class="btn sm quiet" data-act="edit" data-key="${esc(r.key)}">Edit</button><button class="btn sm quiet" data-act="del" data-key="${esc(r.key)}">Remove</button></div></div>`;
 }
 function vProjects() {
-  const pr = Store.all("proj:").sort((a, b) => b.c - a.c), lg = Store.all("log:").sort((a, b) => b.c - a.c);
-  return `<header class="top"><h1>Projects</h1><p>Things you built and can explain. This is what you show people.</p></header><h2 class="between">Main project</h2>${skillCard("nova", true)}${skillCard("experiments")}
+  const pr = Store.all("proj:").sort((a, b) => b.c - a.c), lg = Store.all("log:").sort((a, b) => b.c - a.c), shown = Object.values(SKILLS).filter(s => proofOf(s.id).url);
+  return `<header class="top"><h1>Projects</h1><p>Things you built and can explain. This is what you show people.</p></header><h2 class="between">Main project</h2>${skillCard("nova", true)}<h2 class="between">Also building</h2>${["films", "carlab", "tinydb", "opensource", "experiments"].map(x => skillCard(x)).join("")}${shown.length ? `<section class="card"><h2>What I can show</h2><ul class="plainlist">${shown.map(s => `<li><b>${esc(s.name)}</b> ${link(proofOf(s.id).url) ? `<a href="${link(proofOf(s.id).url)}" target="_blank" rel="noopener">Open</a>` : esc(proofOf(s.id).url)}</li>`).join("")}</ul></section>` : ""}
     <div class="cols"><section class="card"><h2>My projects</h2>${pr.length ? pr.map(r => recCard(r, PF, "proj")).join("") : empty("Add anything you've made, even if it's small. Filling in the last three boxes is interview practice.")}
       ${more("addproj", "Add a project", () => recForm("proj", PF, null, "Add project"))}</section>
     <section class="card"><h2>Work log</h2><p class="soft">What you did at work and what changed because of it. Keep confidential details out. It's saved privately on your devices.</p>
@@ -230,7 +260,7 @@ function vProjects() {
 /* ---------- Master's ---------- */
 function vMasters() {
   const c = Store.all("col:").sort((a, b) => b.c - a.c);
-  return `<header class="top"><h1>Master's</h1><p>You're still looking around, so there are no deadlines here. An hour on Sundays is plenty.</p></header>
+  return `<header class="top"><h1>Master's</h1><p>This can wait. There are no deadlines here, just a place to save what you come across.</p></header>
     <div class="cols"><section class="card"><h2>Places I'm looking at</h2>${c.length ? c.map(r => recCard(r, CF, "col")).join("") : empty("Heard of a country or college you like? Save it here before you forget it.")}
       ${more("addcol", "Add a place", () => recForm("col", CF, null, "Add place"))}</section>
     <div><section class="card"><h2>What do I want?</h2>${MASTERS_Q.map(([k, q]) => area_("mq:" + k, q, "", 2)).join("")}</section>
@@ -241,13 +271,13 @@ function vMasters() {
 function vProgress() {
   const t = today(), by = totals(), wk = monday(t), days = [...Array(7)].map((_, i) => shift(wk, i)), sum = {}; let total = 0;
   days.forEach(d => by[d] && Object.entries(by[d]).forEach(([a, m]) => a === "all" ? total += m : sum[a] = (sum[a] || 0) + m));
-  const rows = Object.keys(AREAS).filter(a => sum[a]), max = Math.max(1, ...rows.map(a => sum[a])), steps = Store.all("done:").filter(x => STEP[x.key.slice(5)]), shown = Object.keys(by).length;
+  const rows = Object.keys(AREAS).filter(a => sum[a]), max = Math.max(1, ...rows.map(a => sum[a])), steps = Store.all("done:").filter(x => STEP[x.key.slice(5)] && !x.skip), shown = Object.keys(by).length;
   const weeks = [...Array(8)].map((_, i) => shift(wk, -7 * (7 - i))).map(w => ({ w, m: [...Array(7)].reduce((a, _, i) => a + ((by[shift(w, i)] || {}).all || 0), 0) })), wmax = Math.max(60, ...weeks.map(x => x.m));
   const cells = [...Array(84)].map((_, i) => shift(wk, i - 77)), lv = m => !m ? 0 : m < 90 ? 1 : m < 240 ? 2 : m < 420 ? 3 : 4;
   const recent = steps.sort((a, b) => Store.d[b.key][1] - Store.d[a.key][1]).slice(0, 12), imp = Store.get("imported"), rk = "rev:" + wk, sd = d => nice(d, { day: "numeric", month: "short" });
   const notes = Store.all("note:").sort((a, b) => (b.d || "").localeCompare(a.d || ""));
   return `<header class="top"><h1>Progress</h1><p>Look how much you've done.</p></header>
-    <div class="tiles"><div><b>${hrs(total)}</b><span>hours this week</span></div><div><b>${steps.length}</b><span>steps finished</span></div><div><b>${shown}</b><span>days you showed up</span></div><div><b>${stuck()}</b><span>things that stuck</span></div></div>
+    <div class="tiles"><div><b>${hrs(total)}</b><span>hours this week${entries().some(e => e.e && e.d >= wk) ? ", roughly" : ""}</span></div><div><b>${steps.length}</b><span>steps finished</span></div><div><b>${shown}</b><span>days you showed up</span></div><div><b>${stuck()}</b><span>things that stuck</span></div></div>
     <div class="cols"><section class="card"><h2>This week by area</h2>${rows.length ? `<div class="hb">${rows.map(a => `<div class="hb-r" tabindex="0" data-tip="${esc(AREAS[a].name)}: ${hrs(sum[a])} hours"><span>${AREAS[a].name}</span><div><i class="c${AREAS[a].slot}" style="width:${100 * sum[a] / max}%"></i></div><b>${hrs(sum[a])} h</b></div>`).join("")}</div>` : empty("Tick something off and it shows up here.")}
       ${more("addmins", "Add time I forgot to log", () => `<form class="stack" data-form="mins"><input name="d" type="date" required max="${t}" value="${t}" aria-label="Date"><select name="a" aria-label="Area">${Object.entries(AREAS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select><input name="m" type="number" min="5" max="900" step="5" required placeholder="Minutes" aria-label="Minutes"><button class="btn">Add time</button></form>`)}</section>
     <section class="card"><h2>Hours each week</h2><div class="vb">${weeks.map((x, i) => `<div tabindex="0" data-tip="Week of ${sd(x.w)}: ${hrs(x.m)} hours"><b>${i === 7 || (x.m && x.m === wmax) ? hrs(x.m) : ""}</b><i style="height:${x.m ? Math.max(3, 100 * x.m / wmax) : 0}%"></i><span>${i % 2 ? sd(x.w) : ""}</span></div>`).join("")}</div>
@@ -276,16 +306,21 @@ function vSettings() {
 /* ---------- drawing ---------- */
 const V = { today: vToday, skills: vSkills, gre: vGre, projects: vProjects, masters: vMasters, progress: vProgress, settings: vSettings };
 let drawnFor = "";
+/* half-written forms survive a redraw, a change of page and a refresh */
+const DKEY = "arzooOS_drafts"; let drafts = {}; try { drafts = JSON.parse(localStorage.getItem(DKEY)) || {}; } catch { }
+const formKey = f => ["code", "start"].includes(f.dataset.form) ? "" : [f.dataset.form, f.dataset.key || f.dataset.skill || ""].join("|");
+const saveDrafts = () => { try { Object.keys(drafts).length ? localStorage.setItem(DKEY, JSON.stringify(drafts)) : localStorage.removeItem(DKEY); } catch { } };
+const refill = root => root.querySelectorAll("form[data-form]").forEach(f => { const d = drafts[formKey(f)]; if (d) for (const n in d) if (f.elements[n]) f.elements[n].value = d[n]; });
 function draw() {
   const a = document.activeElement, same = a && $("#main").contains(a) && a.dataset.act ? JSON.stringify(a.dataset) : "";
-  $("#main").innerHTML = V[view](); drawnFor = today();
+  $("#main").innerHTML = V[view](); drawnFor = today(); refill($("#main"));
   if (same) { const b = [...document.querySelectorAll("#main [data-act]")].find(x => JSON.stringify(x.dataset) === same); if (b) b.focus({ preventScroll: true }); }
   document.querySelectorAll("[data-nav]").forEach(b => { const on = b.dataset.nav === view; b.classList.toggle("on", on); on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
   $("#sync").className = "syncdot s-" + Store.status; $("#sync").title = SYNC_TEXT[Store.status];
   document.title = (VIEWS[view] || "Settings") + " · Arzoo OS";
   const th = (Store.get("set:theme") || {}).v || "light"; document.documentElement.dataset.theme = th === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : th;
 }
-function go(v) { view = V[v] ? v : "today"; editing = ""; spot = ""; if (location.hash !== "#" + view) history.pushState(null, "", "#" + view); draw(); scrollTo(0, 0); }
+function go(v) { view = V[v] ? v : "today"; editing = ""; if (location.hash !== "#" + view) history.pushState(null, "", "#" + view); draw(); scrollTo(0, 0); }
 const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $("#main").contains(a); };
 let waiting = false;
 const redraw = () => typing() ? waiting = true : draw();
@@ -303,7 +338,10 @@ const FKEY = "arzooOS_focus"; let F = null, beeped = false;
 try { F = JSON.parse(localStorage.getItem(FKEY)); } catch { }
 const saveF = () => F ? localStorage.setItem(FKEY, JSON.stringify(F)) : localStorage.removeItem(FKEY);
 const stepOf = id => id === "break" ? { title: "Break", detail: "Stand up, drink some water, look out of a window.", area: "other" } : id[0] === "@" ? SPECIAL[id.slice(1)] : STEP[id];
-function focusOn(id, len) { F = { id, len, end: Date.now() + len * 60e3, date: today() >= startDate() ? today() : startDate() }; beeped = false; saveF(); S = { kind: "focus" }; drawSheet(); tick(); }
+/* minutes really spent, without the pauses */
+const runMs = () => F.left != null ? 0 : Math.max(0, Math.min(Date.now(), F.end) - F.run), spent = () => Math.max(1, Math.round(((F.acc || 0) + (F.run ? runMs() : 0)) / 60e3));
+const hold = () => { F.acc = (F.acc || 0) + (F.run ? runMs() : 0); F.run = Date.now(); };
+function focusOn(id, len) { F = { id, len, run: Date.now(), acc: 0, end: Date.now() + len * 60e3, date: today() >= startDate() ? today() : startDate() }; beeped = false; saveF(); S = { kind: "focus" }; drawSheet(); tick(); }
 function beep() { try { const c = new AudioContext(); [0, .25, .5].forEach(t => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(.12, c.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + t + .2); o.connect(g).connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + .2); }); } catch { } }
 let dockSig = "";
 const clock = ms => { const sec = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
@@ -327,25 +365,29 @@ setInterval(() => { tick(); Voice.tick(); if (drawnFor && drawnFor !== today()) 
 const planEdit = f => { const t = today(), p = plan(t); f(p); savePlan(t, p); };
 const ACT = {
   go: b => go(b.dataset.v),
-  toggle(b) { const id = b.dataset.id, t = today(), was = isDone(id, t); if (view === "today" && t < startDate()) return toast(`These open on ${nice(startDate(), { day: "numeric", month: "long" })}.`); toggle(id, t); if (spot === id) spot = ""; if (!was) { if (F && F.id === id) { F = null; saveF(); tick(); } toast(YAY[Math.floor(Math.random() * YAY.length)], () => toggle(id, t)); } },
+  toggle(b) { const id = b.dataset.id, t = today(), was = isDone(id, t); if (view === "today" && t < startDate()) return toast(`These open on ${nice(startDate(), { day: "numeric", month: "long" })}.`); toggle(id, t, !was && F && F.id === id ? spent() : 0); if (!was) { if (F && F.id === id) { F = null; saveF(); tick(); } toast(YAY[Math.floor(Math.random() * YAY.length)], () => { if (isDone(id, t)) toggle(id, t); }); } },
+  know(b) {
+    const id = b.dataset.id, t = today(), old = plan(t); Store.put("done:" + id, { d: t, m: 0, a: STEP[id].area, skip: true });
+    const p = { size: old.size, items: [...old.items] }, nx = nextStep(STEP[id].lane, new Set(p.items)), at = p.items.indexOf(id); if (at >= 0) nx ? p.items[at] = nx : p.items.splice(at, 1); savePlan(t, p);
+    toast("Good. Here's the next one.", () => { Store.del("done:" + id); savePlan(t, old); });
+  },
   task(b) { const k = b.dataset.key, v = Store.get(k); if (v) Store.put(k, { ...v, done: v.done ? "" : today() }); },
   flag(b) { const k = b.dataset.key; Store.get(k) ? Store.del(k) : Store.put(k, { done: true }); },
-  size(b) { const t = today(), p = build(t, b.dataset.s); savePlan(t, p); spot = ""; },
-  pick() { const t = today(), l = plan(t).items.filter(i => !isDone(i, t) && i !== spot); if (!l.length) return; spot = l[Math.floor(Math.random() * l.length)]; draw(); const el = document.getElementById("row-" + spot); if (el) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return true; },
+  size(b) { const t = today(), p = build(t, b.dataset.s); savePlan(t, p); openD.delete("size"); },
   swap(b) { const id = b.dataset.id; planEdit(p => { const skip = new Set(p.items), mine = STEP[id] ? STEP[id].lane : "", c = Object.keys(LANES).filter(l => l !== mine).map(l => nextStep(l, skip)).filter(Boolean); if (c.length) p.items[p.items.indexOf(id)] = c[Math.floor(Math.random() * c.length)]; }); },
   drop(b) { const t = today(), old = plan(t); planEdit(p => { p.items = p.items.filter(i => i !== b.dataset.id); }); toast("Off today's list. It'll come back another day.", () => savePlan(t, old)); },
   startnow() { const old = startDate(); Store.put("set:start", { date: today() }); toast("Day 1 is today. Let's go.", () => Store.put("set:start", { date: old })); },
-  focus(b) { focusOn(b.dataset.id, 45); return true; },
+  focus(b) { begin(b.dataset.id); return S && S.kind === "focus"; },
   area: b => { area = b.dataset.a; },
   level(b) { const k = "sk:" + b.dataset.s; Store.put(k, { ...(Store.get(k) || {}), level: +b.dataset.n }); },
-  proof(b) { const k = "sk:" + b.dataset.s, v = Store.get(k) || {}; Store.put(k, { ...v, [b.dataset.f]: !v[b.dataset.f] }); },
+  proof(b) { const k = "sk:" + b.dataset.s, f = b.dataset.f; if (f === "built" && proofOf(b.dataset.s).url) return toast("Your link is the proof. Clear the link to undo this."); const v = Store.get(k) || {}; Store.put(k, { ...v, [f]: !v[f] }); },
   pin(b) { const s = b.dataset.s; Store.put("pin:" + LANE_OF[s], { skill: s }); toast(`${SKILLS[s].name} is next. You'll see it in new daily lists.`); },
   del(b) { const k = b.dataset.key, v = Store.get(k); Store.del(k); toast("Removed.", () => Store.put(k, v)); },
-  edit: b => { editing = b.dataset.key; },
+  edit: b => { if (!b.dataset.key) { delete drafts[["proj", editing].join("|")]; delete drafts[["col", editing].join("|")]; saveDrafts(); } editing = b.dataset.key; },
   quiz() { const h = Store.all("word:").filter(w => !w.ok), o = h.filter(w => !flash || w.key !== flash.key), l = o.length ? o : h; flash = l.length ? { key: l[Math.floor(Math.random() * l.length)].key } : null; },
   reveal: () => { flash.show = true; },
   knew(b) { const v = Store.get(b.dataset.key); Store.put(b.dataset.key, { ...v, ok: true }); flash = null; },
-  fixed(b) { const k = b.dataset.key, v = Store.get(k); Store.put(k, { ...v, ok: true }); toast("Fixed. That one's yours now.", () => Store.put(k, v)); },
+  fixed(b) { const k = b.dataset.key, v = Store.get(k); gradeMiss(k, true); const r = Store.get(k); toast(r.ok ? "Fixed. That one's yours now." : `Good. It comes back on ${nice(r.due, { day: "numeric", month: "long" })}.`, () => Store.put(k, v)); },
   theme: b => Store.put("set:theme", { v: b.dataset.t }),
   newcode: () => Sync.setCode(Sync.newCode()),
   codeoff: () => { Sync.setCode(""); toast("Sync is off here. Your data is still on this device."); },
@@ -358,7 +400,6 @@ function download(name, text) { const a = document.createElement("a"); a.href = 
 
 const FORM = {
   task: f => Store.put("task:" + uid(), { text: f.text, c: Date.now(), done: "" }),
-  more: f => planEdit(p => { const id = nextStep(f.lane, new Set(p.items)); if (id) p.items.push(id); }),
   res: (f, el) => Store.put("res:" + uid(), { name: f.name, url: f.url, skill: el.dataset.skill }),
   word: f => Store.put("word:" + uid(), { w: f.w, m: f.m, c: Date.now() }),
   miss: f => Store.put("miss:" + uid(), { q: f.q, why: f.why, c: Date.now() }),
@@ -377,10 +418,10 @@ document.addEventListener("click", e => {
   flush(); if (ACT[b.dataset.act](b) !== true && b.dataset.act !== "go") paint();
 });
 document.addEventListener("submit", e => {
-  const el = e.target.closest("[data-form]"); if (!el) return; e.preventDefault(); flush();
+  const el = e.target.closest("[data-form]"); if (!el) return; e.preventDefault(); flush(); const dk = formKey(el);
   const f = Object.fromEntries([...new FormData(el)].map(([k, v]) => [k, String(v).trim()]));
   if ([...el.querySelectorAll("[required]")].some(i => !i.value.trim())) return toast("Fill in the empty box first.");
-  FORM[el.dataset.form](f, el); const kind = el.dataset.form; el.reset(); paint();
+  FORM[el.dataset.form](f, el); const kind = el.dataset.form; delete drafts[dk]; saveDrafts(); el.reset(); paint();
   const again = ["task", "word", "miss"].includes(kind) && $(`[data-form="${kind}"] input`); if (again) again.focus();
 });
 /* open sections keep their place, and only draw their contents when opened */
@@ -388,12 +429,12 @@ document.addEventListener("toggle", e => { const k = e.target.dataset && e.targe
 
 let pend = {}, pendT;
 function flush() { clearTimeout(pendT); for (const k in pend) { const v = pend[k]; if (((Store.get(k) || {}).text || "") !== v) Store.put(k, { text: v }); } pend = {}; }
-document.addEventListener("input", e => { const k = e.target.dataset.save; if (k) { pend[k] = e.target.value; clearTimeout(pendT); pendT = setTimeout(flush, 500); } });
+document.addEventListener("input", e => { const f = e.target.closest("form[data-form]"), dk = f && e.target.name && formKey(f); if (dk) { (drafts[dk] ||= {})[e.target.name] = e.target.value; saveDrafts(); } const k = e.target.dataset.save; if (k) { pend[k] = e.target.value; clearTimeout(pendT); pendT = setTimeout(flush, 500); } });
 document.addEventListener("focusout", () => { flush(); setTimeout(() => { if (waiting && !typing()) { waiting = false; draw(); } }, 150); });
 addEventListener("pagehide", flush);
 document.addEventListener("change", async e => {
   if (!e.target.matches("[data-file]")) return;
-  try { const j = JSON.parse(await e.target.files[0].text()); if (j.app !== "arzoo-os" || typeof j.data !== "object") throw 0; Store.merge(j.data); Sync.soon(); draw(); toast("Backup loaded. Anything newer on this device was kept."); } catch { toast("That file isn't an Arzoo OS backup."); }
+  try { const j = JSON.parse(await e.target.files[0].text()); if (j.app !== "arzoo-os" || !j.data || typeof j.data !== "object" || Array.isArray(j.data)) throw 0; Store.merge(j.data); Sync.soon(); draw(); toast("Backup loaded. Anything newer on this device was kept."); } catch { toast("That file isn't an Arzoo OS backup."); }
 });
 /* tooltips */
 const tip = $("#tip"), showTip = e => { const el = e.target.closest && e.target.closest("[data-tip]"); if (!el) { tip.hidden = true; return; } tip.textContent = el.dataset.tip; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth; tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)) + "px"; tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + "px"; };

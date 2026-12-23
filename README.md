@@ -10,17 +10,18 @@ A daily checklist for learning AI. No timetable: each day takes the next unfinis
 | --- | --- |
 | `js/data.js` | Skills, steps, links and the daily pattern. Edit this to change what you study. |
 | `js/topics.js` | Topics for later skills |
+| `js/gre.js` | The GRE path, from the first look to full tests |
 | `js/lessons.js` | The exact video time, page or lesson for each step, and what a good answer mentions |
 | `js/problems.js` | Coding problems: link, video and a one-line hint |
 | `js/quiz.js` | Quick recall questions. Each unlocks when its step is finished |
-| `js/words.js` | The GRE word deck |
+| `js/words.js` | The GRE word deck: about 1,300 words, in themed sets of roughly ten |
 | `js/store.js` | Saving, syncing, and bringing over data from the old site |
 | `js/app.js` | The pages |
 | `js/extras.js` | Focus screen, quick recall, words, voice recordings, treats and search |
 | `sw.js` | Lets the site open without internet |
 | `api/sync.js` | The small server function that keeps two devices matched |
 
-There is nothing to install or build. When you change a file, raise `?v=11` in `index.html` so phones pick it up.
+There is nothing to install or build. When you change a file, raise `?v=12` in `index.html` so phones pick it up.
 
 A finished step is remembered by its title. Add new steps freely, but don't rename finished ones.
 
@@ -37,3 +38,14 @@ Everything is encrypted in the browser with that code before it is sent. Without
 `python -m http.server 8765` in this folder. Sync needs Vercel, so it stays off locally.
 
 Voice recordings stay in the browser that made them. They aren't synced or included in backups.
+
+## How the day is chosen
+
+- `SIZES` in `js/data.js` lists what each kind of day contains.
+- Start picks one idea and one thing to build first, then whatever has waited longest (`inOrder` in `js/app.js`).
+- `NEEDS` in `js/data.js` holds a project step back until its lesson is finished.
+- Hard coding problems come after every pattern has been met once.
+- The first day back after three or more days away is a short one.
+- Words have their own row every day. Finishing them ticks it.
+- GRE mistakes come back in the warm-up until they've been right three times.
+- A skill counts as finished once its steps are done and there's a link and an explanation to show for it.
