@@ -10,11 +10,17 @@ A daily checklist for learning AI. No timetable: each day takes the next unfinis
 | --- | --- |
 | `js/data.js` | Skills, steps, links and the daily pattern. Edit this to change what you study. |
 | `js/topics.js` | Topics for later skills |
+| `js/lessons.js` | The exact video time, page or lesson for each step, and what a good answer mentions |
+| `js/problems.js` | Coding problems: link, video and a one-line hint |
+| `js/quiz.js` | Quick recall questions. Each unlocks when its step is finished |
+| `js/words.js` | The GRE word deck |
 | `js/store.js` | Saving, syncing, and bringing over data from the old site |
 | `js/app.js` | The pages |
+| `js/extras.js` | Focus screen, quick recall, words, voice recordings, treats and search |
+| `sw.js` | Lets the site open without internet |
 | `api/sync.js` | The small server function that keeps two devices matched |
 
-There is nothing to install or build. When you change a file, raise `?v=10` in `index.html` so phones pick it up.
+There is nothing to install or build. When you change a file, raise `?v=11` in `index.html` so phones pick it up.
 
 A finished step is remembered by its title. Add new steps freely, but don't rename finished ones.
 
@@ -29,3 +35,5 @@ Everything is encrypted in the browser with that code before it is sent. Without
 ## Running it on a computer
 
 `python -m http.server 8765` in this folder. Sync needs Vercel, so it stays off locally.
+
+Voice recordings stay in the browser that made them. They aren't synced or included in backups.

@@ -89,7 +89,7 @@ const DSA = [
   ["2-D dynamic programming", "Unique Paths|Longest Common Subsequence|Buy and Sell Stock With Cooldown|Coin Change II|Target Sum|Interleaving String|Edit Distance|Distinct Subsequences"],
   ["Maths and bits", "Rotate Image|Spiral Matrix|Set Matrix Zeroes|Happy Number|Plus One|Pow(x, n)|Single Number|Number of 1 Bits|Counting Bits|Reverse Bits|Missing Number"]
 ];
-const TRY = "Try for 20 minutes, watch the video, close it, then write it from blank.";
+const TRY = "Try for 20 minutes. Stuck? Take the hint, then the video. Then write it from blank.";
 const dsaSteps = [
   ["Read the arrays page, then solve Contains Duplicate", "Arrays and hashing. " + TRY, L.tih],
   ["Solve Valid Anagram and Two Sum", "Arrays and hashing. " + TRY, L.nc]

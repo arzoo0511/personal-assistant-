@@ -22,7 +22,8 @@ const ICON = {
   today: '<path d="M4 12l5 5L20 6"/>', skills: '<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/>', gre: '<path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/>',
   projects: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>', masters: '<path d="M2 9l10-5 10 5-10 5L2 9zM6 11v5c3 3 9 3 12 0v-5"/>', progress: '<path d="M4 20V10M12 20V4M20 20v-7"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>',
-  play: '<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>', out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12l5 5L19 7"/>'
+  play: '<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>', out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12l5 5L19 7"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>', sound: '<path d="M4 9v6h4l5 4V5L8 9H4zM17 9a4 4 0 010 6"/>'
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -30,11 +31,12 @@ const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[
 const STEP = {}, LANE_OF = {};
 for (const [lane, l] of Object.entries(LANES)) l.skills.forEach(s => LANE_OF[s] = lane);
 for (const [sid, s] of Object.entries(SKILLS)) {
-  s.id = sid; s.ids = s.steps.map(([title, detail, url]) => {
+  s.id = sid; s.ids = s.steps.map(([title, detail, url, links]) => {
     const id = `${sid}:${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60)}`;
-    STEP[id] = { id, title, detail, url, skill: sid, lane: LANE_OF[sid], area: LANES[LANE_OF[sid]].area }; return id;
+    STEP[id] = { id, title, detail, url, links: links || [], skill: sid, lane: LANE_OF[sid], area: LANES[LANE_OF[sid]].area }; return id;
   });
 }
+const BY_TITLE = {}; Object.values(STEP).forEach(s => BY_TITLE[s.title] ||= s.id);
 const doneRec = id => Store.get("done:" + id);
 const spKey = (date, n) => `sp:${date}:${n}`;
 const isDone = (id, date) => id[0] === "@" ? !!Store.get(spKey(date, id.slice(1))) : !!doneRec(id);
@@ -102,19 +104,20 @@ const more = (key, title, body, cls = "") => `<details class="${cls}" data-d="${
 const area_ = (key, label, ph, rows = 3) => `<label class="field"><span>${label}</span><textarea data-save="${esc(key)}" rows="${rows}" placeholder="${esc(ph)}">${esc((Store.get(key) || {}).text || "")}</textarea></label>`;
 const empty = t => `<p class="empty">${t}</p>`;
 
-function stepRow(id, date, inPlan) {
+const linkRow = s => (s.links || []).length > 1 ? `<div class="links">${s.links.map(([n, u]) => `<a class="btn sm quiet" href="${link(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join("")}</div>` : "";
+function stepRow(id, date, inPlan, showWhere) {
   const sp = id[0] === "@", s = sp ? { ...SPECIAL[id.slice(1)], url: "" } : STEP[id], on = isDone(id, date), key = (inPlan ? "p-" : "s-") + id;
   const where = sp ? (s.area === "other" ? "Light day" : AREAS[s.area].name) : SKILLS[s.skill].name, u = link(s.url || (!sp && s.area !== "proj" && SKILLS[s.skill].res[0] || [])[2]);
   return `<li class="step${on ? " did" : ""}${spot === id && inPlan ? " spot" : ""}" id="${inPlan ? "row-" + esc(id) : ""}">
     ${box(on, "toggle", `data-id="${esc(id)}"`, s.title)}
     <div class="step-main">
-      ${inPlan ? `<div class="tag">${dot(s.area)}${esc(where)}</div>` : ""}
+      ${inPlan || showWhere ? `<div class="tag">${dot(s.area)}${esc(where)}</div>` : ""}
       ${more(key, `<span class="t">${esc(s.title)}</span>`, () => `
         ${s.detail ? `<p>${esc(s.detail)}</p>` : ""}
-        ${sp ? "" : `${SKILLS[s.skill].say ? `<p>When you've got it, record yourself explaining it for two minutes.</p><button class="btn sm" data-act="focus" data-id="${esc(id)}" data-len="2">Start two minutes</button>` : ""}
-        ${area_("n:" + id, "In my own words", "What did I learn? What still confuses me?")}`}
+        ${sp ? "" : `${inPlan && !on ? "" : linkRow(s)}${helpBox(id)}${area_("n:" + id, "In my own words", "What did I learn? What still confuses me?")}`}
         ${inPlan && !on && date === today() ? `<div class="row"><button class="btn sm" data-act="swap" data-id="${esc(id)}">Swap it for something else</button><button class="btn sm quiet" data-act="drop" data-id="${esc(id)}">Not today</button></div>` : ""}`, "plain")}
-      ${inPlan && s.detail && !on ? `<p class="sub">${esc(s.detail)}</p>` : ""}
+      ${inPlan && s.detail && !on ? `<p class="sub">${esc(s.detail)}</p>` : ""}${inPlan && !on ? linkRow(s) : ""}
+      ${inPlan && !on && date === today() && s.area === "gre" && /10 new words/.test(s.detail) ? `<div class="links"><button class="btn sm quiet" data-act="words">Today's words</button></div>` : ""}
     </div>
     <div class="step-side">
       ${s.tab ? `<button class="ib" data-act="go" data-v="${s.tab}" aria-label="Open ${esc(s.title)}">${icon("out")}</button>` : u ? `<a class="ib" href="${u}" target="_blank" rel="noopener" aria-label="Open the resource for ${esc(s.title)}">${icon("out")}</a>` : ""}
@@ -141,16 +144,17 @@ function vToday() {
       <section class="card"><h2>Get ready <small>only if you feel like it</small></h2><ul class="steps">${PREP.map(([x, u], i) => `<li class="step${Store.get("prep:" + i) ? " did" : ""}">${box(!!Store.get("prep:" + i), "flag", `data-key="prep:${i}"`, x)}<div class="step-main"><span class="t">${esc(x)}</span></div><div class="step-side">${u ? `<a class="ib" href="${link(u)}" target="_blank" rel="noopener" aria-label="Open the link for: ${esc(x)}">${icon("out")}</a>` : ""}</div></li>`).join("")}</ul></section>
       ${own}<h2 class="between">A look at Day 1</h2><div class="preview">${list}</div>`;
   }
-  const all = n === shown.length && n > 0;
+  const all = n === shown.length && n > 0, last = entries().map(e => e.d).filter(d => d < t).sort().pop(), back = !n && last && daysBetween(last, t) > 2;
   const mins = shown.filter(i => isDone(i, date)).reduce((a, i) => a + ((i[0] === "@" ? Store.get(spKey(date, i.slice(1))) : doneRec(i)).m || 0), 0);
   return `<header class="hero"><p class="over">${nice(t)} · Day ${daysBetween(st, t) + 1}</p><h1>${hello}, Arzoo</h1>
-    <p class="big">${all ? "That's everything. Well done." : n ? `${n} done, ${left.length} to go` : `${plural(shown.length, "thing")} today, in any order`}</p>
+    <p class="big">${all ? "That's everything. Well done." : back ? "Good to see you again" : n ? `${n} done, ${left.length} to go` : `${plural(shown.length, "thing")} today, in any order`}</p>
     <div class="bar" role="img" aria-label="${n} of ${shown.length} done"><i style="width:${shown.length ? 100 * n / shown.length : 0}%"></i></div>
-    <div class="row">${left.length ? `<button class="btn light" data-act="pick">${icon("dice")} Pick one for me</button>` : ""}${mins ? `<span class="soft">${hrs(mins)} hours so far</span>` : ""}</div></header>
+    ${back ? `<p>Nothing piled up while you were away. Start with one small thing.</p>` : ""}
+    <div class="row">${left.length ? `<button class="btn light" data-act="startnext">${icon("play")} ${spot ? "Start this one" : n ? "Start the next one" : "Start"}</button><button class="btn ghost" data-act="pick">${icon("dice")} Pick for me</button>` : ""}${back && p.size !== "rough" ? `<button class="btn ghost" data-act="size" data-s="rough">Make it an easy day</button>` : ""}${mins ? `<span class="soft">${hrs(mins)} hours so far</span>` : ""}</div></header>
     <div class="sizes" role="radiogroup" aria-label="How much have you got today?">${Object.entries(SIZES).map(([k, s]) => `<button role="radio" aria-checked="${p.size === k}" class="${p.size === k ? "on" : ""}" data-act="size" data-s="${k}"><b>${s.name}</b><span>${s.hint}</span></button>`).join("")}</div>
-    <div class="cols"><div>${list}
-      <form class="inline more-form" data-form="more"><select name="lane" aria-label="Add one more from">${Object.entries(LANES).filter(([k]) => activeSkill(k)).map(([k]) => `<option value="${k}">${esc(SKILLS[activeSkill(k)].name)}</option>`).join("")}</select><button class="btn">Add one more</button></form></div>
-    <div>${own}
+    <div class="cols"><div>${recallCard()}${list}
+      <form class="inline more-form" data-form="more"><select name="lane" aria-label="Add one more from">${Object.entries(LANES).filter(([k]) => activeSkill(k)).map(([k]) => `<option value="${k}">${esc(SKILLS[activeSkill(k)].name)}</option>`).join("")}</select><button class="btn">Add one more</button></form>${backupNudge()}</div>
+    <div>${treatCard()}${own}
       <section class="card"><h2>Look after yourself</h2><ul class="steps">${[["move", "Move for an hour"], ["me", "Two hours that are just mine"]].map(([k, x]) => `<li class="step${Store.get(k + ":" + t) ? " did" : ""}">${box(!!Store.get(k + ":" + t), "flag", `data-key="${k}:${t}"`, x)}<div class="step-main"><span class="t">${x}</span></div></li>`).join("")}</ul></section></div></div>`;
 }
 
@@ -179,11 +183,12 @@ function vSkills() {
   const tr = ["apps", "ml", "infra", "data", "dsa", "robot"], now = [...new Set(Object.keys(LANES).map(activeSkill))];
   const learnt = Object.values(SKILLS).filter(s => tr.includes(s.track)), dn = learnt.reduce((a, s) => a + progress(s).n, 0);
   return `<header class="top"><h1>AI Skills</h1><p>Six tracks. One skill at a time in each, and the next one opens when you finish. ${dn ? `<b>${plural(dn, "step")} finished.</b>` : ""}</p></header>
-    <div class="chips" role="group" aria-label="Show a track"><button class="${area === "all" ? "on" : ""}" data-act="area" data-a="all">All</button>${tr.map(a => `<button class="${area === a ? "on" : ""}" data-act="area" data-a="${a}">${dot(a)}${AREAS[a].name}</button>`).join("")}</div>
+    <input type="search" id="find" value="${esc(query)}" placeholder="Find a topic" aria-label="Find a topic"><div id="found">${foundList()}</div>
+    <div id="tracks" ${query ? "hidden" : ""}><div class="chips" role="group" aria-label="Show a track"><button class="${area === "all" ? "on" : ""}" data-act="area" data-a="all">All</button>${tr.map(a => `<button class="${area === a ? "on" : ""}" data-act="area" data-a="${a}">${dot(a)}${AREAS[a].name}</button>`).join("")}</div>
     ${tr.filter(a => area === "all" || a === area).map(a => {
       const ids = Object.entries(LANES).filter(([, l]) => l.area === a).flatMap(([l]) => laneSkills(l)), cur = ids.filter(i => now.includes(i)), rest = ids.filter(i => !now.includes(i) && progress(SKILLS[i]).pct < 100), old = ids.filter(i => progress(SKILLS[i]).pct === 100);
       return `<div class="track"><h2>${dot(a)}${AREAS[a].name}</h2>${cur.length ? `<h3>Now</h3>${cur.map(i => skillCard(i)).join("")}` : ""}${rest.length ? `<h3>Next</h3>${rest.map(i => skillCard(i)).join("")}` : ""}${old.length ? `<h3>Steps finished</h3>${old.map(i => skillCard(i)).join("")}` : ""}</div>`;
-    }).join("")}`;
+    }).join("")}</div>`;
 }
 
 /* ---------- GRE ---------- */
@@ -191,12 +196,10 @@ function vGre() {
   const words = Store.all("word:").sort((a, b) => b.c - a.c), hard = words.filter(w => !w.ok), miss = Store.all("miss:").sort((a, b) => b.c - a.c), open = miss.filter(m => !m.ok), sc = Store.all("score:").sort((a, b) => b.d.localeCompare(a.d));
   const n = Store.all("words:").reduce((a, x) => a + (x.n || 0), 0), q = flash && hard.find(w => w.key === flash.key);
   return `<header class="top"><h1>GRE</h1><p>One block a day. Basics first, mock tests later.</p></header>${skillCard("gre", true)}
-    <div class="cols"><section class="card"><h2>Words <small>${n} learned</small></h2>
-      <div class="row"><button class="btn" data-act="words" data-n="10">I learned 10 words</button>${n ? `<button class="btn quiet" data-act="words" data-n="-10">Undo 10</button>` : ""}</div>
-      <h4>Words that won't stick</h4>
-      ${q ? `<div class="flash"><b>${esc(q.w)}</b>${flash.show ? `<p>${esc(q.m)}</p><div class="row"><button class="btn" data-act="knew" data-key="${esc(q.key)}">I knew it</button><button class="btn quiet" data-act="quiz">Show me another</button></div>` : `<button class="btn" data-act="reveal">Show the meaning</button>`}</div>` : hard.length ? `<button class="btn" data-act="quiz">Quiz me on ${plural(hard.length, "word")}</button>` : ""}
+    <div class="cols"><section class="card">${wordsCard(n)}
+      ${more("ownwords", `My own words${hard.length ? ` (${hard.length} to learn)` : ""}`, () => `${q ? `<div class="flash"><b>${esc(q.w)}</b>${flash.show ? `<p>${esc(q.m)}</p><div class="row"><button class="btn" data-act="knew" data-key="${esc(q.key)}">I knew it</button><button class="btn quiet" data-act="quiz">Show me another</button></div>` : `<button class="btn" data-act="reveal">Show the meaning</button>`}</div>` : hard.length ? `<button class="btn" data-act="quiz">Quiz me on ${plural(hard.length, "word")}</button>` : ""}
       <form class="stack" data-form="word"><input name="w" required maxlength="60" placeholder="Word" aria-label="Word"><input name="m" required maxlength="200" placeholder="Meaning, in your own words" aria-label="Meaning"><button class="btn">Save the word</button></form>
-      ${words.length ? more("words", `All saved words (${words.length})`, () => `<ul class="plainlist">${words.map(w => `<li><b>${esc(w.w)}</b> ${esc(w.m)} <button class="ib" data-act="del" data-key="${esc(w.key)}" aria-label="Remove ${esc(w.w)}">${icon("x")}</button></li>`).join("")}</ul>`) : ""}</section>
+      ${words.length ? `<ul class="plainlist">${words.map(w => `<li><b>${esc(w.w)}</b> ${esc(w.m)} <button class="ib" data-act="del" data-key="${esc(w.key)}" aria-label="Remove ${esc(w.w)}">${icon("x")}</button></li>`).join("")}</ul>` : ""}`)}</section>
     <section class="card"><h2>Mistakes to redo <small>${open.length}</small></h2>${open.length ? `<ul class="steps">${open.map(m => `<li class="step">${box(false, "fixed", `data-key="${esc(m.key)}"`, "Got it right: " + m.q)}<div class="step-main"><span class="t">${esc(m.q)}</span><p class="sub">${esc(m.why)}</p></div><div class="step-side"><button class="ib" data-act="del" data-key="${esc(m.key)}" aria-label="Remove this mistake">${icon("x")}</button></div></li>`).join("")}</ul>` : empty("When you get one wrong, save it here. Redoing mistakes is the fastest way to improve.")}
       <form class="stack" data-form="miss"><input name="q" required maxlength="300" placeholder="Which question?" aria-label="Which question?"><input name="why" required maxlength="300" placeholder="Why did I get it wrong?" aria-label="Why did I get it wrong?"><button class="btn">Save the mistake</button></form>
       ${miss.length > open.length ? `<p class="soft">${plural(miss.length - open.length, "mistake")} fixed so far.</p>` : ""}
@@ -244,7 +247,7 @@ function vProgress() {
   const recent = steps.sort((a, b) => Store.d[b.key][1] - Store.d[a.key][1]).slice(0, 12), imp = Store.get("imported"), rk = "rev:" + wk, sd = d => nice(d, { day: "numeric", month: "short" });
   const notes = Store.all("note:").sort((a, b) => (b.d || "").localeCompare(a.d || ""));
   return `<header class="top"><h1>Progress</h1><p>Look how much you've done.</p></header>
-    <div class="tiles"><div><b>${hrs(total)}</b><span>hours this week</span></div><div><b>${steps.length}</b><span>steps finished</span></div><div><b>${shown}</b><span>days you showed up</span></div></div>
+    <div class="tiles"><div><b>${hrs(total)}</b><span>hours this week</span></div><div><b>${steps.length}</b><span>steps finished</span></div><div><b>${shown}</b><span>days you showed up</span></div><div><b>${stuck()}</b><span>things that stuck</span></div></div>
     <div class="cols"><section class="card"><h2>This week by area</h2>${rows.length ? `<div class="hb">${rows.map(a => `<div class="hb-r" tabindex="0" data-tip="${esc(AREAS[a].name)}: ${hrs(sum[a])} hours"><span>${AREAS[a].name}</span><div><i class="c${AREAS[a].slot}" style="width:${100 * sum[a] / max}%"></i></div><b>${hrs(sum[a])} h</b></div>`).join("")}</div>` : empty("Tick something off and it shows up here.")}
       ${more("addmins", "Add time I forgot to log", () => `<form class="stack" data-form="mins"><input name="d" type="date" required max="${t}" value="${t}" aria-label="Date"><select name="a" aria-label="Area">${Object.entries(AREAS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select><input name="m" type="number" min="5" max="900" step="5" required placeholder="Minutes" aria-label="Minutes"><button class="btn">Add time</button></form>`)}</section>
     <section class="card"><h2>Hours each week</h2><div class="vb">${weeks.map((x, i) => `<div tabindex="0" data-tip="Week of ${sd(x.w)}: ${hrs(x.m)} hours"><b>${i === 7 || (x.m && x.m === wmax) ? hrs(x.m) : ""}</b><i style="height:${x.m ? Math.max(3, 100 * x.m / wmax) : 0}%"></i><span>${i % 2 ? sd(x.w) : ""}</span></div>`).join("")}</div>
@@ -253,7 +256,7 @@ function vProgress() {
     <div class="cols"><section class="card"><h2>Look back at this week</h2>${area_(rk + ":good", "What went well?", "", 2)}${area_(rk + ":hard", "What was hard, and why?", "", 2)}${area_(rk + ":next", "One thing I want from next week", "", 2)}
       ${(() => { const old = [...new Set(Store.all("rev:").filter(x => x.text && !x.key.startsWith(rk)).map(x => x.key.split(":")[1]))].sort().reverse(); return old.length ? more("oldrev", `Earlier weeks (${old.length})`, () => old.map(w => `<div class="rec"><b>Week of ${sd(w)}</b>${[["good", "Went well"], ["hard", "Was hard"], ["next", "Wanted next"]].map(([f, l]) => { const x = Store.get(`rev:${w}:${f}`); return x && x.text ? `<p><span class="lab">${l}</span> ${esc(x.text)}</p>` : ""; }).join("")}</div>`).join("")) : ""; })()}</section>
     <section class="card"><h2>What I've learned lately</h2>${recent.length ? `<ul class="plainlist">${recent.map(x => { const s = STEP[x.key.slice(5)]; return `<li>${dot(s.area)}<b>${esc(s.title)}</b> <span class="soft">${esc(SKILLS[s.skill].name)}, ${sd(x.d)}</span></li>`; }).join("")}</ul>` : empty("Your finished steps appear here.")}</section></div>
-    <section class="card"><h2>Notes</h2><form class="stack" data-form="note"><textarea name="text" rows="2" required placeholder="A thought worth keeping" aria-label="A thought worth keeping"></textarea><button class="btn">Save note</button></form>${notes.length ? more("notes", `All notes (${notes.length})`, () => `<ul class="plainlist">${notes.map(x => `<li>${x.d ? `<b>${sd(x.d)}</b> ` : ""}${esc(x.text).replace(/\n/g, "<br>")} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this note">${icon("x")}</button></li>`).join("")}</ul>`) : ""}
+    ${voiceCard()}<section class="card"><h2>Notes</h2><form class="stack" data-form="note"><textarea name="text" rows="2" required placeholder="A thought worth keeping" aria-label="A thought worth keeping"></textarea><button class="btn">Save note</button></form>${notes.length ? more("notes", `All notes (${notes.length})`, () => `<ul class="plainlist">${notes.map(x => `<li>${x.d ? `<b>${sd(x.d)}</b> ` : ""}${esc(x.text).replace(/\n/g, "<br>")} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this note">${icon("x")}</button></li>`).join("")}</ul>`) : ""}
       ${imp ? `<p class="soft">Brought over from the old site: ${plural(imp.hours, "hour")}, ${plural(imp.notes, "note")} and ${plural(imp.levels, "skill level")}.</p>` : ""}</section>`;
 }
 
@@ -266,7 +269,7 @@ function vSettings() {
     : `<p>On your first device, make a code. On the second, type the same code. Everything is scrambled before it leaves your device.</p><button class="btn" data-act="newcode">Make a code</button><form class="stack" data-form="code"><label class="field"><span>I already have a code</span><input name="code" required autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label><button class="btn">Use this code</button></form>`}</section>
     <section class="card"><h2>Look</h2><div class="chips">${[["light", "Light"], ["dark", "Dark"], ["auto", "Match my device"]].map(([k, x]) => `<button class="${th === k ? "on" : ""}" data-act="theme" data-t="${k}">${x}</button>`).join("")}</div>
     <h2>Start date</h2><form class="inline" data-form="start"><input name="date" type="date" required value="${startDate()}" aria-label="Start date"><button class="btn">Save</button></form>
-    <h2>Backup</h2><p class="soft">Download a copy now and then, just in case.</p><div class="row"><button class="btn" data-act="export">Download a backup</button><label class="btn quiet">Load a backup<input type="file" accept="application/json,.json" data-file hidden></label></div>${localStorage.getItem(OLD_KEY) ? `<p class="soft">Everything from the old site is still in this browser.</p><button class="btn sm quiet" data-act="exportold">Download the old site's data</button>` : ""}
+    <h2>Backup</h2><p class="soft">Download a copy now and then, just in case. Voice recordings aren't included. They stay on the device you made them on.</p><div class="row"><button class="btn" data-act="export">Download a backup</button><label class="btn quiet">Load a backup<input type="file" accept="application/json,.json" data-file hidden></label></div>${localStorage.getItem(OLD_KEY) ? `<p class="soft">Everything from the old site is still in this browser.</p><button class="btn sm quiet" data-act="exportold">Download the old site's data</button>` : ""}
     ${ol ? more("oldlv", "My levels on the old site", () => `<ul class="plainlist">${ol.map(x => `<li><b>${esc(x.name)}</b> ${esc(x.level)} out of ${esc(x.target)}</li>`).join("")}</ul>`) : ""}</section></div>`;
 }
 
@@ -289,8 +292,8 @@ const redraw = () => typing() ? waiting = true : draw();
 
 let toastT;
 function toast(msg, undo) {
-  const el = $("#toast"); el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button class="btn sm light">Undo</button>` : ""}`; el.classList.add("show");
-  if (undo) el.querySelector("button").onclick = () => { undo(); el.classList.remove("show"); draw(); };
+  const el = $("#toast"); (sheet.open ? sheet : document.body).append(el); el.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button class="btn sm light">Undo</button>` : ""}`; el.classList.add("show");
+  if (undo) el.querySelector("button").onclick = () => { undo(); el.classList.remove("show"); paint(); };
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), undo ? 7000 : 3000);
 }
 const YAY = ["Nice.", "Done!", "One more behind you.", "That counts.", "Look at you go.", "Yes!"];
@@ -299,21 +302,26 @@ const YAY = ["Nice.", "Done!", "One more behind you.", "That counts.", "Look at 
 const FKEY = "arzooOS_focus"; let F = null, beeped = false;
 try { F = JSON.parse(localStorage.getItem(FKEY)); } catch { }
 const saveF = () => F ? localStorage.setItem(FKEY, JSON.stringify(F)) : localStorage.removeItem(FKEY);
-function focusOn(id, len) { F = { id, len, end: Date.now() + len * 60e3, date: today() >= startDate() ? today() : startDate() }; beeped = false; saveF(); tick(); }
+const stepOf = id => id === "break" ? { title: "Break", detail: "Stand up, drink some water, look out of a window.", area: "other" } : id[0] === "@" ? SPECIAL[id.slice(1)] : STEP[id];
+function focusOn(id, len) { F = { id, len, end: Date.now() + len * 60e3, date: today() >= startDate() ? today() : startDate() }; beeped = false; saveF(); S = { kind: "focus" }; drawSheet(); tick(); }
 function beep() { try { const c = new AudioContext(); [0, .25, .5].forEach(t => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(.12, c.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + t + .2); o.connect(g).connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + .2); }); } catch { } }
 let dockSig = "";
+const clock = ms => { const sec = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+const leftMs = () => F.left != null ? F.left : Math.max(0, F.end - Date.now());
 function tick() {
-  const el = $("#dock"); if (!F) { if (dockSig) { el.hidden = true; el.innerHTML = ""; dockSig = ""; document.body.classList.remove("docked"); } return; }
-  const s = F.id[0] === "@" ? SPECIAL[F.id.slice(1)] : STEP[F.id]; if (!s) { F = null; saveF(); return; }
-  const left = F.left != null ? F.left : Math.max(0, F.end - Date.now()), over = left <= 0, sig = [F.id, F.left != null, over, F.len].join();
-  if (sig !== dockSig) {
-    dockSig = sig; el.hidden = false; document.body.classList.add("docked");
-    el.innerHTML = `<div class="dk-t"><b>${esc(s.title)}</b><span>${over ? "Time's up. Did you finish it?" : F.left != null ? "Paused" : "Just this one thing"}</span></div><time></time><div class="row">${over ? `<button class="btn sm light" data-act="fdone">Yes, tick it off</button><button class="btn sm ghost" data-act="fmore">10 more minutes</button>` : `<button class="btn sm light" data-act="fpause">${F.left != null ? "Carry on" : "Pause"}</button>${F.len > 2 ? `<button class="btn sm ghost" data-act="flen">${F.len === 45 ? "Make it 25" : "Make it 45"}</button>` : ""}<button class="btn sm ghost" data-act="fdone">I'm done</button>`}<button class="ib" data-act="fstop" aria-label="Close the timer">${icon("x")}</button></div>`;
+  const el = $("#dock"), s = F && stepOf(F.id); if (F && !s) { F = null; saveF(); }
+  const big = S && (S.kind === "focus"), over = F && leftMs() <= 0;
+  if (F) {
+    if (over && !beeped) { beeped = true; beep(); if (big) drawSheet(); }
+    document.title = `${over ? "Time's up" : clock(leftMs())} · ${s.title}`;
+    document.querySelectorAll("[data-clock]").forEach(x => x.textContent = clock(leftMs()));
   }
-  const sec = Math.ceil(left / 1000); el.querySelector("time").textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  if (over && !beeped) { beeped = true; beep(); }
+  const sig = F && !big ? [F.id, F.left != null, over].join() : "";
+  if (sig === dockSig) return;
+  dockSig = sig; el.hidden = !sig; document.body.classList.toggle("docked", !!sig);
+  el.innerHTML = sig ? `<div class="dk-t"><b>${esc(s.title)}</b><span>${over ? "Time's up" : F.left != null ? "Paused" : F.id === "break" ? "Enjoy it" : "Just this one thing"}</span></div><time data-clock>${clock(leftMs())}</time><div class="row"><button class="btn sm light" data-act="fopen">Open</button><button class="btn sm ghost" data-act="fpause">${F.left != null ? "Carry on" : "Pause"}</button><button class="ib" data-act="fstop" aria-label="Close the timer">${icon("x")}</button></div>` : "";
 }
-setInterval(() => { tick(); if (drawnFor && drawnFor !== today()) redraw(); }, 1000);
+setInterval(() => { tick(); Voice.tick(); if (drawnFor && drawnFor !== today()) redraw(); }, 1000);
 
 /* ---------- actions ---------- */
 const planEdit = f => { const t = today(), p = plan(t); f(p); savePlan(t, p); };
@@ -327,19 +335,13 @@ const ACT = {
   swap(b) { const id = b.dataset.id; planEdit(p => { const skip = new Set(p.items), mine = STEP[id] ? STEP[id].lane : "", c = Object.keys(LANES).filter(l => l !== mine).map(l => nextStep(l, skip)).filter(Boolean); if (c.length) p.items[p.items.indexOf(id)] = c[Math.floor(Math.random() * c.length)]; }); },
   drop(b) { const t = today(), old = plan(t); planEdit(p => { p.items = p.items.filter(i => i !== b.dataset.id); }); toast("Off today's list. It'll come back another day.", () => savePlan(t, old)); },
   startnow() { const old = startDate(); Store.put("set:start", { date: today() }); toast("Day 1 is today. Let's go.", () => Store.put("set:start", { date: old })); },
-  focus(b) { focusOn(b.dataset.id, +b.dataset.len || 45); },
-  fpause() { if (F.left != null) { F.end = Date.now() + F.left; delete F.left; } else F.left = Math.max(0, F.end - Date.now()); saveF(); tick(); return true; },
-  flen() { const n = F.len === 45 ? 25 : 45, used = F.len * 60e3 - (F.left != null ? F.left : F.end - Date.now()), l = Math.max(60e3, n * 60e3 - used); F.len = n; F.left != null ? F.left = l : F.end = Date.now() + l; saveF(); tick(); return true; },
-  fmore() { F.end = Date.now() + 600e3; delete F.left; beeped = false; saveF(); tick(); return true; },
-  fstop() { F = null; saveF(); tick(); return true; },
-  fdone() { const id = F.id, d = F.date; F = null; saveF(); tick(); if (today() < startDate()) return; if (!isDone(id, d)) toggle(id, d); toast(YAY[0]); },
+  focus(b) { focusOn(b.dataset.id, 45); return true; },
   area: b => { area = b.dataset.a; },
   level(b) { const k = "sk:" + b.dataset.s; Store.put(k, { ...(Store.get(k) || {}), level: +b.dataset.n }); },
   proof(b) { const k = "sk:" + b.dataset.s, v = Store.get(k) || {}; Store.put(k, { ...v, [b.dataset.f]: !v[b.dataset.f] }); },
   pin(b) { const s = b.dataset.s; Store.put("pin:" + LANE_OF[s], { skill: s }); toast(`${SKILLS[s].name} is next. You'll see it in new daily lists.`); },
   del(b) { const k = b.dataset.key, v = Store.get(k); Store.del(k); toast("Removed.", () => Store.put(k, v)); },
   edit: b => { editing = b.dataset.key; },
-  words(b) { const k = "words:" + today(), n = Math.max(0, ((Store.get(k) || {}).n || 0) + +b.dataset.n); Store.put(k, { n }); },
   quiz() { const h = Store.all("word:").filter(w => !w.ok), o = h.filter(w => !flash || w.key !== flash.key), l = o.length ? o : h; flash = l.length ? { key: l[Math.floor(Math.random() * l.length)].key } : null; },
   reveal: () => { flash.show = true; },
   knew(b) { const v = Store.get(b.dataset.key); Store.put(b.dataset.key, { ...v, ok: true }); flash = null; },
@@ -349,7 +351,7 @@ const ACT = {
   codeoff: () => { Sync.setCode(""); toast("Sync is off here. Your data is still on this device."); },
   syncnow: () => { Sync.run(); toast("Checking your other devices…"); },
   copy() { navigator.clipboard.writeText(Sync.code()).then(() => toast("Copied."), () => toast("Couldn't copy. Type it instead.")); return true; },
-  export: () => { download(`arzoo-os-${today()}.json`, JSON.stringify({ app: "arzoo-os", v: 9, data: Store.d })); return true; },
+  export: () => { localStorage.setItem(BACKUP, Date.now()); setTimeout(paint); download(`arzoo-os-${today()}.json`, JSON.stringify({ app: "arzoo-os", v: 9, data: Store.d })); return true; },
   exportold: () => { download("arzoo-os-old-site.json", localStorage.getItem(OLD_KEY)); return true; }
 };
 function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -372,17 +374,17 @@ const FORM = {
 document.addEventListener("click", e => {
   const n = e.target.closest("[data-nav]"); if (n) return go(n.dataset.nav);
   const b = e.target.closest("[data-act]"); if (!b) return;
-  flush(); if (ACT[b.dataset.act](b) !== true && b.dataset.act !== "go") draw();
+  flush(); if (ACT[b.dataset.act](b) !== true && b.dataset.act !== "go") paint();
 });
 document.addEventListener("submit", e => {
   const el = e.target.closest("[data-form]"); if (!el) return; e.preventDefault(); flush();
   const f = Object.fromEntries([...new FormData(el)].map(([k, v]) => [k, String(v).trim()]));
   if ([...el.querySelectorAll("[required]")].some(i => !i.value.trim())) return toast("Fill in the empty box first.");
-  FORM[el.dataset.form](f, el); const kind = el.dataset.form; draw();
+  FORM[el.dataset.form](f, el); const kind = el.dataset.form; el.reset(); paint();
   const again = ["task", "word", "miss"].includes(kind) && $(`[data-form="${kind}"] input`); if (again) again.focus();
 });
 /* open sections keep their place, and only draw their contents when opened */
-document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.d; if (!k || e.target.open === openD.has(k)) return; e.target.open ? openD.add(k) : openD.delete(k); if (e.target.open || k === "logall") draw(); }, true);
+document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.d; if (!k || e.target.open === openD.has(k)) return; e.target.open ? openD.add(k) : openD.delete(k); if (e.target.open || k === "logall") paint(); }, true);
 
 let pend = {}, pendT;
 function flush() { clearTimeout(pendT); for (const k in pend) { const v = pend[k]; if (((Store.get(k) || {}).text || "") !== v) Store.put(k, { text: v }); } pend = {}; }
@@ -397,11 +399,6 @@ document.addEventListener("change", async e => {
 const tip = $("#tip"), showTip = e => { const el = e.target.closest && e.target.closest("[data-tip]"); if (!el) { tip.hidden = true; return; } tip.textContent = el.dataset.tip; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth; tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)) + "px"; tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + "px"; };
 ["pointerover", "focusin", "click"].forEach(t => document.addEventListener(t, showTip)); addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
 /* the same site open in two tabs */
-addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { if (Store.merge(JSON.parse(e.newValue))) redraw(); } catch { } } if (e.key === FKEY) { try { F = JSON.parse(e.newValue); } catch { F = null; } tick(); } });
+addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { if (Store.merge(JSON.parse(e.newValue))) redraw(); } catch { } } if (e.key === FKEY) { try { F = JSON.parse(e.newValue); } catch { F = null; } paint(); } });
 addEventListener("popstate", () => { view = V[location.hash.slice(1)] ? location.hash.slice(1) : "today"; draw(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
-
-Store.listeners.push(what => { if (what === "status" && view !== "settings") { $("#sync").className = "syncdot s-" + Store.status; $("#sync").title = SYNC_TEXT[Store.status]; } else redraw(); });
-importOld();
-view = V[location.hash.slice(1)] ? location.hash.slice(1) : "today";
-draw(); tick(); Sync.start();
