@@ -2,7 +2,7 @@
    Format and timings: ets.org, checked December 2026. Page numbers are pages of the official PDFs. */
 {
   const E = "https://www.ets.org/gre/test-takers/general-test/", P = "https://www.ets.org/content/dam/ets-org/pdfs/gre/", at = p => `${L.math}#page=${p}`;
-  const KH = ["Free lessons", E + "prepare/khan-prep-videos.html"], GM = ["GregMat", L.greg], VB = E + "prepare/content/verbal-reasoning.html", WR = E + "prepare/content/analytical-writing.html", SAMPLE = P + "gre-sample-questions.pdf";
+  const KH = ["Free lessons", E + "prepare/khan-prep-videos.html"], BANK = ["Official questions", "https://satsuiteeducatorquestionbank.collegeboard.org/digital/search"], MOCK = "https://gremocktests.com/", VB = E + "prepare/content/verbal-reasoning.html", WR = E + "prepare/content/analytical-writing.html", SAMPLE = P + "gre-sample-questions.pdf";
   const MISS = "Save every miss on the GRE tab.";
   const step = (t, d, links) => { const l = links.map(x => typeof x === "string" ? ["Open", x] : x); return l.length > 1 ? [t, d, l[0][1], l] : [t, d, (l[0] || ["", ""])[1]]; };
 
@@ -30,12 +30,21 @@
   ];
   const zip = (...ls) => { const out = []; for (let i = 0; ls.some(l => i < l.length); i++) ls.forEach(l => l[i] && out.push(l[i])); return out; };
 
-  /* 2. practice by topic, with reading and a look back every sixth block */
-  const mt = "percents|ratios and mixtures|exponents and roots|odd, even, prime and divisible|remainders|linear equations|quadratic equations|inequalities and absolute value|speed and work|interest and profit|functions and sequences|lines on a graph|triangles|circles|polygons and shaded areas|solids|averages|spread and standard deviation|counting|probability|overlapping groups|the bell curve|charts and tables|comparing two quantities".split("|");
-  const vt = ["one blank", "two blanks", "three blanks", "sentence equivalence", "short passages", "arguments", "long passages", "a mix of everything"];
-  const timed = i => i < 10 ? "About 20 questions, no timer. Being right matters more than being fast." : "20 questions in 35 minutes. Skip and come back if one takes over two minutes.";
-  const mdrill = mt.map((t, i) => step(`Maths practice: ${t}`, `${timed(i)} ${MISS}`, [GM, KH]));
-  const vdrill = [1, 2, 3].flatMap(r => vt.map((t, i) => step(`Verbal practice: ${t}, set ${r}`, `${r === 1 ? "No timer. Prove each answer from the text." : r === 2 ? "Give yourself 90 seconds a question." : "Test speed: 15 questions in 23 minutes."} ${MISS}`, [GM, ["Official tips", VB]])));
+  /* 2. practice. Two free sources, no account needed for either, both tried in December 2026:
+     - the official SAT bank: real test questions. The hard ones train the same reading and maths as the GRE.
+     - GREMockTests: GRE-style tests with a worked answer for every question. Tests 1 to 12 here, 13 to 15 kept for the full tests. */
+  const HARD = "Choose SAT, then", ONLY = "Tick Hard only.";
+  const mdrill = [["percents", "Math, Problem-Solving, Percentages"], ["ratios and rates", "Math, Problem-Solving, Ratios"], ["linear equations", "Math, Algebra, all of it"], ["quadratics and exponents", "Math, Advanced Math, Nonlinear equations"], ["functions and graphs", "Math, Advanced Math, Nonlinear functions"], ["averages and spread", "Math, Problem-Solving, One-variable data"], ["charts and tables", "Math, Problem-Solving, Two-variable data"], ["probability", "Math, Problem-Solving, Probability"], ["triangles and angles", "Math, Geometry, Lines and triangles"], ["circles, areas and solids", "Math, Geometry, Area and Circles"]]
+    .map(([t, w]) => step(`Maths practice: ${t}`, `${HARD} ${w}. ${ONLY} 15 questions, no timer. ${MISS}`, [BANK, KH]))
+    .concat([step("Maths practice: counting", "The GRE asks this more than school tests do. 12 questions, no timer. " + MISS, [["Practise", "https://www.khanacademy.org/math/statistics-probability/counting-permutations-and-combinations"], ["Book", at(150)]]),
+      step("Maths practice: primes, factors and remainders", "Redo the arithmetic exercises you marked wrong, then write three questions of your own and answer them.", [["Exercises", at(29)], KH])]);
+  const VT = "https://www.varsitytutors.com/learner/subjects/gre-verbal-reasoning/quizzes/skill/";
+  const vdrill = [["one blank", "Reading and Writing, Craft, Words in Context"], ["main ideas", "Reading and Writing, Information, Central Ideas"], ["reading between the lines", "Reading and Writing, Information, Inferences"], ["using evidence", "Reading and Writing, Information, Command of Evidence"], ["why the author wrote it", "Reading and Writing, Craft, Text Structure and Purpose"], ["two texts that disagree", "Reading and Writing, Craft, Cross-Text Connections"]]
+    .map(([t, w]) => step(`Verbal practice: ${t}`, `${HARD} ${w}. ${ONLY} 15 questions. Prove each answer from the text. ${MISS}`, [BANK, ["More practice", "https://www.khanacademy.org/test-prep/sat-reading-and-writing"]]))
+    .concat([["weaken an argument", "weaken-argument"], ["strengthen an argument", "strengthen-argument"]].map(([t, u]) => step(`Verbal practice: ${t}`, `20 questions, no timer. Close the sign-up box, you don't need an account. ${MISS}`, [["Practise", VT + u]])));
+  const pace = i => i < 4 ? "Choose \"Learn as you go\" and read every explanation." : "Choose \"Take it like the real GRE\". Mark your misses after.";
+  const mtest = [...Array(12)].map((_, i) => step(`Maths test ${i + 1}`, `27 questions, 47 minutes. ${pace(i)} ${MISS}`, [["Open", `${MOCK}practice/quant/test-${i + 1}`]]));
+  const vtest = [...Array(12)].map((_, i) => step(`Verbal test ${i + 1}`, `27 questions, 41 minutes. ${pace(i)} ${MISS}`, [["Open", `${MOCK}practice/verbal/test-${i + 1}`]]));
   const reads = [["science", "science"], ["philosophy", "philosophy"], ["the mind", "psychology"], ["society", "society"], ["culture", "culture"]];
   const read = [...Array(12)].map((_, i) => step(`Read essay ${i + 1}: ${reads[i % 5][0]}`, "Pick one that looks hard. Done when you have three lines: the claim, the evidence, the author's attitude.", ["https://aeon.co/" + reads[i % 5][1]]));
   const redo = [...Array(12)].map((_, i) => step(`Redo your GRE mistakes, round ${i + 1}`, "Open the GRE tab and redo them from blank. Done when you can say the rule behind each one.", []));
@@ -51,10 +60,10 @@
     ...[1, 2, 3, 4, 5].map(n => step(`Writing: essay ${n} in 30 minutes`, "Any official topic. Done when you've read it aloud and fixed what sounds wrong.", ["https://www.ets.org/pdfs/gre/issue-pool.pdf"]))];
 
   /* 4. full tests, about one every two weeks */
-  const full = [["GregMat free test 1", "https://www.gregmat.com/quizzes/quiz/full-practice-test-beta-1"], ["GregMat free test 2", L.greg], ["Official free test 1", L.pp], ["GregMat free test 3", L.greg], ["Official free test 2", L.pp]].flatMap(([n, u], i) => [
+  const full = [["free test 13", MOCK + "mock-tests/gre-mock-13"], ["official free test 1", L.pp], ["free test 14", MOCK + "mock-tests/gre-mock-14"], ["free test 15", MOCK + "mock-tests/gre-mock-15"], ["official free test 2", L.pp]].flatMap(([n, u], i) => [
     step(`Full test: ${n}`, `Two hours, in one go, phone in another room. Let it replace something else today. ${i === 4 ? "Save this one for two weeks before the real test. " : ""}Then add your score on the GRE tab.`, [u]),
     step(`${n}: go through the maths`, "Every miss, and every lucky guess. Save them.", []), step(`${n}: go through the verbal`, "Find the line that proves each right answer.", []),
-    step(`After ${n}: your weakest maths topic`, `Pick the one that cost you most. ${MISS}`, [GM, KH]), step(`After ${n}: your weakest verbal type`, `Pick the one that cost you most. ${MISS}`, [GM, ["Official tips", VB]]),
+    step(`After ${n}: your weakest maths topic`, `Pick the one that cost you most. ${MISS}`, [BANK, KH]), step(`After ${n}: your weakest verbal type`, `Pick the one that cost you most. ${MISS}`, [BANK, ["Official tips", VB]]),
     step(`After ${n}: redo your mistakes`, "From blank, on the GRE tab.", []),
     ...(i === 2 ? [step("Decide when to book the real test", "Book it once two full tests in a row reach 328 or more, and leave time for a second try.", [E + "register.html"])] : [])
   ]);
@@ -63,8 +72,8 @@
     step("See how the GRE works", "Five parts, just under two hours. Done when you can say each part and its time without looking.", [E + "prepare/test-structure.html"]),
     step("Try the official sample questions", "No timer, no score. Done when you know which kind felt hardest.", [SAMPLE]),
     ...zip(maths, verbal),
-    step("Choose where your practice questions come from", "Free maths practice is plenty. Good free verbal questions run out, so this is the one place worth paying: GregMat, about $12 a month. Start it now, not earlier, and stop when the practice steps end.", [["Plans", "https://www.gregmat.com/pricing"], KH]),
-    ...[...Array(12)].flatMap((_, i) => [mdrill[2 * i], vdrill[2 * i], mdrill[2 * i + 1], vdrill[2 * i + 1], read[i], redo[i]]),
+    step("Meet your two free question banks", "Real official questions in one, GRE-style tests with explained answers in the other. No account, no payment. Done when you've answered three in each.", [BANK, ["Free GRE tests", MOCK]]),
+    ...[...Array(12)].flatMap((_, i) => [mdrill[i], vdrill[i], mtest[i], vtest[i], read[i], redo[i]].filter(Boolean)),
     ...zip(sect, essays),
     ...full
   ];

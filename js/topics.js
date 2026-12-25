@@ -443,7 +443,7 @@ Object.assign(SKILLS, {
    [
     "Watch",
     "First Principles of Computer Vision",
-    "https://fpcv.cs.columbia.edu/",
+    "https://www.youtube.com/@firstprinciplesofcomputerv3258",
     "Columbia. Short, beautiful videos"
    ],
    [

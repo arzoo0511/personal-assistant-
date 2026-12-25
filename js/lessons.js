@@ -41,6 +41,8 @@ const LESSONS = {
   "How does diffusion work for text?": ["Stanford CME 295, lecture 8. The first 45 minutes are enough.", [["Watch", yt(CM[8])]]],
   "Where is AI going next?": ["Stanford CME 295, lecture 9. Watch 45 minutes, then give your own opinion.", [["Watch", yt(CM[9])]]],
 
+  "New pattern: Prefix sums": ["A 4-minute video, then write running totals for a list by hand. Write down how you'd recognise this pattern.", [["Watch", yt("yuws7YK0Yng")]]],
+
   /* machine learning */
   "StatQuest video 1, then half of CS229 lecture 1": ["13 minutes, then the first 30 minutes of the lecture. Get the big picture. Don't worry about the maths yet.", [["StatQuest", yt("Gv9_4yMHFhI")], ["CS229", yt("Bl4Feh_Mjvo")]]],
   "Open the scikit-learn course and run the first notebook": [null, [["Open the lesson", SKL + "01_tabular_data_exploration.html"]]],
@@ -196,7 +198,7 @@ for (const s of Object.values(SKILLS)) s.steps.forEach(st => {
   const hard = s => (PROBLEMS[s[0].replace(/^Solve /, "")] || [])[2] === "Hard", all = SKILLS.dsa.steps;
   SKILLS.dsa.steps = [...all.filter(s => !hard(s)), ...all.filter(hard)];
   /* every skill ends the same way: build something small, then say it out loud */
-  for (const [id, s] of Object.entries(SKILLS)) if (!["gre", "proj"].includes(s.track) && !["dsa", "inside", "nichestart", "niche", "papers"].includes(id))
+  for (const [id, s] of Object.entries(SKILLS)) if (!["gre", "proj"].includes(s.track) && !["dsa", "inside", "nichestart", "niche", "papers", "story", "interview", "rounds", "azure"].includes(id))
     s.steps.push([`Prove it: ${s.name}`, "Close everything. Build the smallest version you can from memory, then explain it out loud in two minutes.", ""]);
 }
 {

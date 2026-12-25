@@ -11,7 +11,7 @@ const L = {
   deep: "https://www.youtube.com/watch?v=7xTGNNLPyMI", b1: "https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi",
   cme: "https://www.youtube.com/playlist?list=PLakGfbKCei80", tex: "https://poloclub.github.io/transformer-explainer/", viz: "https://bbycroft.net/llm",
   ill: "https://jalammar.github.io/illustrated-transformer/", z2h: "https://karpathy.ai/zero-to-hero.html",
-  math: "https://www.ets.org/pdfs/gre/gre-math-review.pdf", greg: "https://www.gregmat.com/",
+  math: "https://www.ets.org/pdfs/gre/gre-math-review.pdf", gmt: "https://gremocktests.com/",
   pp: "https://www.ets.org/gre/test-takers/general-test/prepare/powerprep.html",
   corey: "https://www.youtube.com/playlist?list=PL-osiE80TeTsak-c-QsVeg0YYG_0TeyXI", fa: "https://fastapi.tiangolo.com/tutorial/",
   fbp: "https://github.com/zhanymkanov/fastapi-best-practices", fst: "https://github.com/fastapi/full-stack-fastapi-template",
@@ -29,7 +29,7 @@ const AREAS = {
   ml:    { name: "Machine learning", slot: 2 },
   infra: { name: "Infrastructure", slot: 3 },
   data:  { name: "Data", slot: 4 },
-  dsa:   { name: "DSA and CS", slot: 5 },
+  dsa:   { name: "Coding and interviews", slot: 5 },
   robot: { name: "Robotics and niche", slot: 6 },
   gre:   { name: "GRE", slot: 7 },
   proj:  { name: "Projects", slot: 8 },
@@ -49,17 +49,18 @@ const LANES = {
   gre:   { area: "gre",   mins: 45, skills: ["gre"] },
   proj:  { area: "proj",  mins: 60, skills: ["nova"] },
   side:  { area: "proj",  mins: 60, skills: ["films", "carlab", "tinydb", "opensource"] },
-  exp:   { area: "proj",  mins: 60, skills: ["experiments"] }
+  exp:   { area: "proj",  mins: 60, skills: ["experiments"] },
+  job:   { area: "dsa",   mins: 45, skills: ["story", "interview", "oodesign", "mlround", "azure", "rounds"] }
 };
 
 /* two turns a day for the tracks that share a place. Robotics and infrastructure get as much as the rest. */
 const ROTATE = { 0: ["infra", "robot"], 1: ["apps", "apps"], 2: ["data", "data"], 3: ["infra", "infra"], 4: ["robot", "robot"], 5: ["apps", "data"], 6: ["robot", "infra"] };
 /* "stale" is whichever study track has waited longest. */
 const SIZES = {
-  full:  { name: "Full day", hint: "about 10 hours", lanes: ["idea", "proj", "words", "dsa", "ml", "gre", "rot", "side", "dsa", "ml", "rot", "proj", "exp"] },
-  busy:  { name: "Busy day", hint: "about 4 hours", lanes: ["idea", "proj", "words", "dsa", "gre", "stale"] },
-  rough: { name: "Rough day", hint: "about 40 minutes, and it still counts", mins: 20, lanes: ["say", "words", "easy"] },
-  light: { name: "Light day", hint: "catch up and look back", lanes: ["small", "words", "dsa", "catch", "review"] }
+  full:  { name: "Full day", hint: "about 10 hours", lanes: ["idea", "proj", "words", "dsa", "ml", "gre", "rot", "side", "dsa", "ml", "rot", "proj", "exp"], aim: 8 },
+  busy:  { name: "Busy day", hint: "about 4 hours", lanes: ["idea", "proj", "words", "dsa", "gre", "stale"], aim: 4 },
+  rough: { name: "Rough day", hint: "about 40 minutes, and it still counts", mins: 20, lanes: ["say", "words", "easy"], aim: 1 },
+  light: { name: "Light day", hint: "catch up and look back", lanes: ["small", "words", "dsa", "catch", "review"], aim: 2 }
 };
 const SPECIAL = {
   /* the rough day: nothing new, nothing hard */
@@ -67,9 +68,12 @@ const SPECIAL = {
   words: { area: "gre", mins: 10, title: "GRE words, 10 minutes", detail: "Ten new ones, and the ones you're about to forget.", tab: "gre" },
   easy: { area: "dsa", mins: 20, title: "Redo one problem you've already solved", detail: "Pick the one you liked." },
   /* used when the project steps run out, so the building hours never vanish */
-  grep: { area: "gre", mins: 45, title: "GRE: redo your mistakes, then one timed set", detail: "15 maths questions in 26 minutes, or 15 verbal in 23. Swap each day.", url: L.greg },
+  grep: { lane: "gre", area: "gre", mins: 45, title: "GRE: redo your mistakes, then one timed set", detail: "15 maths questions in 26 minutes, or 15 verbal in 23. Swap each day.", url: L.gmt },
   explain: { area: "ml", mins: 45, title: "Explain one AI idea out loud for two minutes", detail: "Pick something you learned lately. Record it and listen back.", tab: "skills" },
   paper: { area: "ml", mins: 45, title: "Read one new AI paper, first pass", detail: "Choose one that catches your eye. Done when you can say what's new in three sentences.", url: "https://huggingface.co/papers" },
+  fresh: { lane: "dsa", area: "dsa", mins: 45, title: "Two problems you've never seen, 45 minutes", detail: "Say your plan, then code, then test. Pick from a company you like.", url: "https://github.com/liquidslr/leetcode-company-wise-problems" },
+  again: { lane: "dsa", area: "dsa", mins: 45, title: "Write an old hard problem from a blank page", detail: "One you needed help with. Done when it passes without a hint.", url: "https://neetcode.io/roadmap" },
+  mock: { lane: "job", area: "dsa", mins: 45, title: "One practice interview, out loud", detail: "Coding, design or a story about you. Swap each time.", url: "https://www.aced.io/practice" },
   own1: { area: "proj", mins: 60, title: "My next project: decide the next small piece, then build it", detail: "Add the project in Projects if it isn't there yet.", tab: "projects" },
   own2: { area: "proj", mins: 60, title: "My next project: keep building", detail: "", tab: "projects" },
   own3: { area: "proj", mins: 60, title: "My next project: test it, then write down what changed", detail: "", tab: "projects" },
@@ -84,6 +88,7 @@ const DSA = [
   ["Arrays and hashing", "Group Anagrams|Top K Frequent Elements|Encode and Decode Strings|Product of Array Except Self|Valid Sudoku|Longest Consecutive Sequence"],
   ["Two pointers", "Valid Palindrome|Two Sum II|3Sum|Container With Most Water|Trapping Rain Water"],
   ["Sliding window", "Best Time to Buy and Sell Stock|Longest Substring Without Repeating Characters|Longest Repeating Character Replacement|Permutation in String|Minimum Window Substring|Sliding Window Maximum"],
+  ["Prefix sums", "Range Sum Query|Subarray Sum Equals K|Contiguous Array"],
   ["Stack", "Valid Parentheses|Min Stack|Evaluate Reverse Polish Notation|Daily Temperatures|Car Fleet|Largest Rectangle in Histogram"],
   ["Binary search", "Binary Search|Search a 2D Matrix|Koko Eating Bananas|Find Minimum in Rotated Sorted Array|Search in Rotated Sorted Array|Time Based Key-Value Store|Median of Two Sorted Arrays"],
   ["Linked lists", "Reverse Linked List|Merge Two Sorted Lists|Linked List Cycle|Reorder List|Remove Nth Node From End|Copy List With Random Pointer|Add Two Numbers|Find the Duplicate Number|LRU Cache|Merge K Sorted Lists|Reverse Nodes in K-Group"],
@@ -306,7 +311,7 @@ const SKILLS = {
     ] },
 
   gre: { track: "gre", name: "GRE", goal: "Two full practice tests in a row at 328 or more. Aim for maths 168 and verbal 162.",
-    res: [["Maths", "Official GRE Math Review (PDF)", L.math, "Free. Almost everything you need, from the test makers"], ["Verbal", "Official verbal tips", "https://www.ets.org/gre/test-takers/general-test/prepare/content/verbal-reasoning.html", "Free. Every question type, explained"], ["Practice", "GregMat", L.greg, "Free: three full tests and a taste of the plan. Lessons and practice are paid"], ["Later", "Official POWERPREP tests", L.pp, "Two free full tests. Save them for the end"], ["Lessons", "GregMat on YouTube", "https://www.youtube.com/@GregMat", "Free videos"]],
+    res: [["Maths", "Official GRE Math Review (PDF)", L.math, "Free. Almost everything you need, from the test makers"], ["Verbal", "Official verbal tips", "https://www.ets.org/gre/test-takers/general-test/prepare/content/verbal-reasoning.html", "Free. Every question type, explained"], ["Practice", "GREMockTests", L.gmt, "Free, no account. 15 maths and 15 verbal tests, every answer explained"], ["Real questions", "Official SAT question bank", "https://satsuiteeducatorquestionbank.collegeboard.org/digital/search", "Free, no account. Thousands of official questions. Use the hard ones"], ["Later", "Official POWERPREP tests", L.pp, "Two free full tests. Save them for the end"], ["More reading", "Khan Academy: reading and writing", "https://www.khanacademy.org/test-prep/sat-reading-and-writing", "Free. Start at Advanced"]],
     steps: []
   },
 
@@ -563,7 +568,7 @@ const SKILLS = {
       ["Make it follow a square", "Does it end where it started? Why not?", "https://app.theconstructsim.com/Academy"]
     ] },
   robotvision: { track: "robot", name: "Robot vision", goal: "Your robot can say what's in front of it.",
-    res: [["Main", "First Principles of Computer Vision", "https://fpcv.cs.columbia.edu/", "Columbia. Short videos on how cameras see"],
+    res: [["Main", "First Principles of Computer Vision", "https://www.youtube.com/@firstprinciplesofcomputerv3258", "Columbia. Short videos on how cameras see"],
       ["Watch", "Self-Driving Cars, Uni Bonn", "https://www.youtube.com/playlist?list=PLgnQpQtFTOGQo2Z_ogbonywTg8jxCI9pD", "See the two perception lectures"],
       ["Tool", "Ultralytics YOLO", "https://docs.ultralytics.com/", ""],
       ["Docs", "OpenCV tutorials", "https://docs.opencv.org/4.x/d9/df8/tutorial_root.html", ""],
@@ -668,11 +673,12 @@ const NEEDS = {
 
 const PREP = [
   ["Open a free Kaggle account", "https://www.kaggle.com/"],
-  ["Open a free GregMat account", L.greg],
+  ["Open a free ETS account, for the two official tests", L.pp],
   ["Open a free LeetCode account", "https://leetcode.com/"],
   ["Make one GitHub repo for everything you'll learn", "https://github.com/"],
   ["Add this site to your phone's home screen", ""],
-  ["Do things you enjoy. January is coming either way.", ""]
+  ["Do things you enjoy. January is coming either way.", ""],
+  ["Open Azure for Students while you're still a student. No card needed", "https://azure.microsoft.com/en-us/free/students"]
 ];
 
 const MASTERS_Q = [

@@ -48,7 +48,7 @@ const nextStep = (lane, skip) => {
   return null;
 };
 /* the last day each lane got any time, before today */
-const lastTouch = date => { const by = {}; for (const r of Store.all("done:")) { const s = STEP[r.key.slice(5)]; if (s && !r.skip && r.d < date && r.d > (by[s.lane] || "")) by[s.lane] = r.d; } return by; };
+const lastTouch = date => { const by = {}; for (const r of Store.all("done:")) { const s = STEP[r.key.slice(5)]; if (s && !r.skip && r.d < date && r.d > (by[s.lane] || "")) by[s.lane] = r.d; } for (const r of Store.all("sp:")) { const s = SPECIAL[r.key.split(":")[2]]; if (s && s.lane && r.d < date && r.d > (by[s.lane] || "")) by[s.lane] = r.d; } return by; };
 const activeSkill = lane => laneSkills(lane).find(s => SKILLS[s].ids.some(id => !doneRec(id)));
 
 /* ---------- today's list: built from whatever comes next, so nothing is ever "missed" ---------- */
@@ -65,7 +65,8 @@ function build(date, size) {
   Object.values(did).forEach(a => a.sort((x, y) => x[0] - y[0]));
   for (let lane of SIZES[size].lanes) {
     if (lane === "rot") lane = ROTATE[parse(date).getDay()][turn++ % 2];
-    if (lane === "stale") { const t = lastTouch(date); lane = ["ml", "apps", "data", "infra", "robot"].sort((x, y) => (t[x] || "").localeCompare(t[y] || ""))[0]; }
+    if (lane === "exp" && !(did.exp || []).length && (JOB_DAYS.includes(parse(date).getDay()) || (nextStep("job", used) && !nextStep("exp", used)))) lane = "job"; // small experiments and interview practice share a place
+    if (lane === "stale") { const t = lastTouch(date); lane = ["ml", "apps", "data", "infra", "robot", "job"].filter(x => nextStep(x, used)).sort((x, y) => (t[x] || "").localeCompare(t[y] || ""))[0] || "job"; }
     if (lane === "say" && !SKILLS.inside.ids.some(doneRec)) lane = "idea";
     if (lane === "easy" && !SKILLS.dsa.ids.some(doneRec)) lane = "dsa";
     if (SPECIAL[lane]) { out.push("@" + lane); continue; }
@@ -76,11 +77,11 @@ function build(date, size) {
       if (l && lent++ === 1) { used.add(l); out.push(l); continue; }
     }
     if (["proj", "side", "exp"].includes(lane)) { const b = ["proj", "side", "exp"].map(l => nextStep(l, used)).find(Boolean); if (b) { used.add(b); out.push(b); continue; } }
-    const own = { proj: ["own1", "own2", "own3"], side: ["own1", "own2", "own3"], exp: ["ownx"], gre: ["grep"], idea: [parse(date).getDate() % 2 ? "paper" : "explain"] }[lane];
+    const own = { proj: ["own1", "own2", "own3"], side: ["own1", "own2", "own3"], exp: ["ownx"], dsa: ["fresh", "again"], job: ["mock"], gre: ["grep"], idea: [parse(date).getDate() % 2 ? "paper" : "explain"] }[lane];
     if (own) { const n = own.find(x => !out.includes("@" + x)); if (n) out.push("@" + n); continue; }
     /* this track is finished: borrow from the study track with the most left */
     const left = l => LANES[l].skills.reduce((a, s) => a + SKILLS[s].ids.filter(i => !doneRec(i) && !used.has(i)).length, 0);
-    const other = ["dsa", "ml", "apps", "data", "infra", "robot"].sort((a, b) => left(b) - left(a))[0], alt = nextStep(other, used);
+    const other = ["dsa", "ml", "apps", "data", "infra", "robot", "job"].sort((a, b) => left(b) - left(a))[0], alt = nextStep(other, used);
     if (alt) { used.add(alt); out.push(alt); }
   }
   Object.values(did).flat().forEach(x => out.push(x[1]));
@@ -93,14 +94,17 @@ function plan(date) {
   const extra = build(date, p.size).items.filter(id => isDone(id, date) && !p.items.includes(id));
   return { size: p.size, items: [...p.items.filter(id => id[0] === "@" ? SPECIAL[id.slice(1)] : STEP[id]), ...extra] };
 }
-/* What Start picks: one idea, one thing to build, then whatever has waited longest. So even a short day gets understanding and building. */
+/* What Start picks: one idea, one thing to build, the words, one coding problem, then whatever has waited longest. Four things in, the day already has a bit of everything. */
 function inOrder(items, date) { // give it the whole day, then filter
-  const seen = {}, t = lastTouch(date), made = items.filter(i => i[0] !== "@" && STEP[i].area === "proj"), build = made.find(i => isDone(i, date)) || made.find(i => !waitsFor(i)), lane = i => i[0] === "@" ? "@" : STEP[i].lane, rank = items.map((i, n) => {
+  const seen = {}, t = lastTouch(date), rest = t.dsa !== shift(date, -1) /* coding is fourth after a day without it, fifth otherwise, so short days still reach everything */, made = items.filter(i => i[0] !== "@" && STEP[i].area === "proj"), build = made.find(i => isDone(i, date)) || made.find(i => !waitsFor(i)) || items.find(i => /^@own/.test(i)), lane = i => i[0] === "@" ? SPECIAL[i.slice(1)].lane || "@" : STEP[i].lane, rank = items.map((i, n) => {
     if (i === "@words") return { i, key: "1|1|1" };
-    const l = lane(i), k = l === "@" ? 0 : seen[l] = (seen[l] || 0) + 1, first = l === "idea" ? 0 : i === build ? 1 : 2;
-    return { i, key: [i[0] !== "@" && waitsFor(i) ? 9 : l === "@" ? 1 : k, l === "@" ? 2 : first, l === "@" ? "" : first < 2 ? "0" : t[l] || "0", String(n).padStart(3, "0")].join("|") };
+    if (i === build && i[0] === "@") return { i, key: "1|1|0" }; // your own project, once the planned ones are built
+    const l = lane(i), k = l === "@" ? 0 : seen[l] = (seen[l] || 0) + 1, first = l === "idea" ? 0 : i === build ? 1 : l === "dsa" && k === 1 && rest ? 2 : 3;
+    return { i, key: [i[0] !== "@" && waitsFor(i) ? 9 : l === "@" ? 1 : k, l === "@" ? 3 : first, l === "@" ? "" : first < 3 ? "0" : t[l] || "0", String(n).padStart(3, "0")].join("|") };
   });
-  return rank.sort((a, b) => a.key < b.key ? -1 : 1).map(x => x.i);
+  const out = rank.sort((a, b) => a.key < b.key ? -1 : 1).map(x => x.i), d = out.findIndex(i => lane(i) === "dsa"), to = rank.findIndex(x => x.key.startsWith("1|3|")) + 1;
+  if (!rest && to && d > to) out.splice(to, 0, out.splice(d, 1)[0]);
+  return out;
 }
 const savePlan = (date, p) => Store.put("day:" + date, { size: p.size, items: p.items });
 function toggle(id, date, mins) {
@@ -120,6 +124,33 @@ function toggle(id, date, mins) {
 const entries = () => [...Store.all("done:"), ...Store.all("mins:"), ...Store.all("sp:")].filter(e => e.d && e.m > 0);
 function totals() {
   const by = {}; entries().forEach(e => { const d = by[e.d] ||= { all: 0 }; d.all += e.m; const a = AREAS[e.a] ? e.a : "other"; d[a] = (d[a] || 0) + e.m; }); return by;
+}
+
+/* ---------- targets: counted from what gets ticked, never something else to fill in ---------- */
+const GROUP = {}; for (const [k, w] of Object.entries(WEEK)) w.lanes.forEach(l => GROUP[l] = k);
+const OWN_GROUP = { words: "words", grep: "gre", paper: "learn", explain: "learn", say: "learn", easy: "solve", fresh: "solve", again: "solve", mock: "job", own1: "build", own2: "build", own3: "build", ownx: "build" };
+function weekOf(date) {
+  const wk = monday(date), to = shift(wk, 6), got = {}, add = (g, d) => { if (g && d >= wk && d <= to) got[g] = (got[g] || 0) + 1; };
+  for (const r of Store.all("done:")) { const s = STEP[r.key.slice(5)]; if (s && !r.skip) add(GROUP[s.lane], r.d); }
+  for (const r of Store.all("sp:")) add(OWN_GROUP[r.key.split(":")[2]], r.d);
+  const gentle = !!Store.get("wk:" + wk), days = Math.max(1, Math.min(7, 7 - daysBetween(wk, startDate()))), part = days / 7 * (gentle ? .5 : 1);
+  /* near the end of a track there is less left to do, so the target shrinks with it */
+  const left = w => w.lanes.length ? w.lanes.flatMap(l => LANES[l].skills).reduce((a, s) => a + SKILLS[s].ids.filter(i => !doneRec(i)).length, 0) : 99;
+  const rows = Object.entries(WEEK).map(([k, w]) => ({ k, name: w.name, n: got[k] || 0, of: Math.max(1, Math.round(Math.min(w.n, Math.max(w.min, left(w) + (got[k] || 0))) * part)) }));
+  return { wk, gentle, rows, n: rows.reduce((a, r) => a + Math.min(r.n, r.of), 0), of: rows.reduce((a, r) => a + r.of, 0) };
+}
+const goalOf = ([text, sid, n]) => { const s = SKILLS[sid], of = Math.min(n || s.ids.length, s.ids.length), k = Math.min(of, progress(s).n); return { text, n: k, of, ok: k >= of }; };
+function monthOf(date) {
+  const key = date.slice(0, 7), at = Math.max(0, MONTHS.findLastIndex(m => m.key <= key)), m = MONTHS[at];
+  return { ...m, goals: m.goals.map(goalOf), late: MONTHS.slice(0, at).flatMap(x => x.goals.map(goalOf)).filter(g => !g.ok) };
+}
+const goalRow = r => `<div class="tg${r.n >= r.of ? " ok" : ""}"><span>${r.name || r.text}</span><b>${r.n >= r.of ? icon("check") + `<span class="sr">Done, ${r.n} of ${r.of}</span>` : `${r.n} of ${r.of}`}</b><span class="bar thin"><i style="width:${Math.min(100, 100 * r.n / r.of)}%"></i></span></div>`;
+function targetsCard(open) {
+  const t = today() < startDate() ? startDate() : today(), w = weekOf(t), m = monthOf(t), md = m.goals.filter(g => g.ok).length, head = (label, n, of, part = n / of) => `<span>${label}</span><span class="sk-n">${n >= of ? "Reached" : `${n} of ${of}`}</span><span class="bar thin"><i style="width:${100 * part}%"></i></span>`;
+  if (open && !openD.has("seen-tweek")) openD.add("seen-tweek").add("tweek");
+  return `<section class="card targets"><h2>Targets</h2>
+    ${more("tweek", head("This week", w.n, w.of), () => `${w.rows.map(goalRow).join("")}<p class="soft">${w.n >= w.of ? "Week reached. Anything more is a bonus." : "Set for about five good days, so two bad ones don't break it."}</p><button class="btn sm quiet" data-act="gentle" data-key="wk:${w.wk}">${w.gentle ? "Back to the full target" : "Hard week? Halve it"}</button>`, "sk")}
+    ${more("tmonth", head(m.name, md, m.goals.length, m.goals.reduce((a, g) => a + g.n / g.of, 0) / m.goals.length), () => `<p class="goal">${m.theme}</p>${m.goals.map(goalRow).join("")}${m.late.length ? more("tlate", "Still open from before", () => `<p class="soft">Oldest first. They keep moving as you tick things off.</p>${m.late.slice(0, 4).map(goalRow).join("")}`) : ""}${area_("mon:" + m.key, "One thing I want this month", "", 2)}`, "sk")}</section>`;
 }
 
 /* a skill is finished when there's something to show for it, not when a box is ticked */
@@ -176,14 +207,20 @@ function vToday() {
       ${own}<h2 class="between">A look at Day 1</h2><div class="preview">${list}</div>`;
   }
   const warm = !n && !Store.get("recall:" + t) && dueCards().length; // one Start button: the warm-up leads straight into the first step
-  const all = n === shown.length && n > 0, back = wasAway(t), got = did.map(i => i[0] === "@" ? Store.get(spKey(date, i.slice(1))) : doneRec(i)), mins = got.reduce((a, r) => a + (r.m || 0), 0);
+  const aim = Math.min(SIZES[p.size].aim, shown.length || 1), all = n === shown.length && n > 0, back = wasAway(t), got = did.map(i => i[0] === "@" ? Store.get(spKey(date, i.slice(1))) : doneRec(i)), mins = got.reduce((a, r) => a + (r.m || 0), 0);
   return `<header class="hero"><p class="over">${nice(t)} · Day ${daysBetween(st, t) + 1}</p><h1>${hello}, Arzoo</h1>
     <p class="big">${all ? "That's everything. Well done." : n ? `${n} done today` : back ? "Good to see you again" : "One thing at a time"}</p>
-    <div class="bar" role="img" aria-label="${n} of ${shown.length} done"><i style="width:${shown.length ? 100 * n / shown.length : 0}%"></i></div>
-    ${back && p.size === "rough" ? `<p>Nothing piled up while you were away. Today is a short one.</p>` : n >= 4 && !all ? `<p>That already counts as a good day. Got more in you? Keep going.</p>` : ""}
+    <div class="bar" role="img" aria-label="${n} done, target ${aim}"><i style="width:${Math.min(100, 100 * n / aim)}%"></i></div>
+    <p>${back && p.size === "rough" ? "Nothing piled up while you were away. Today is a short one." : all ? "The evening is yours." : n >= aim ? "Today's target is reached. Anything more is a bonus." : n >= 4 ? `That already counts as a good day. ${aim - n} more reaches today's target.` : n ? `Today's target is ${aim}. ${aim - n} to go.` : `Today's target is ${aim === 1 ? "one thing" : aim + " things"}.${aim > 4 ? " The first four matter most." : ""}`}</p>
     <div class="row">${left.length ? warm ? `<button class="btn light" data-act="recall">${icon("play")} Start with a warm-up</button><button class="btn ghost" data-act="startnext">Skip it</button>` : `<button class="btn light" data-act="startnext">${icon("play")} ${n ? "Start the next one" : "Start"}</button>` : ""}${back && p.size === "rough" ? `<button class="btn ghost" data-act="size" data-s="full">I'm up for more</button>` : ""}${mins ? `<span class="soft">${got.some(r => r.e) ? "About " : ""}${hrs(mins)} hours so far</span>` : ""}</div></header>
     ${more("size", `${SIZES[p.size].name}, ${SIZES[p.size].hint}. <b>Change</b>`, () => `<div class="sizes" role="radiogroup" aria-label="How much have you got today?">${Object.entries(SIZES).map(([k, s]) => `<button role="radio" aria-checked="${p.size === k}" class="${p.size === k ? "on" : ""}" data-act="size" data-s="${k}"><b>${s.name}</b><span>${s.hint}</span></button>`).join("")}</div>`, "daysize")}
-    <div class="cols"><div>${warm ? "" : recallCard()}${list}${backupNudge()}</div><div>${own}${treatCard()}</div></div>`;
+    <div class="cols"><div>${warm ? "" : recallCard()}${list}${closingSoon() || backupNudge()}</div><div>${targetsCard()}${own}${treatCard()}</div></div>`;
+}
+
+/* a saved job that closes within three weeks gets one quiet line */
+function closingSoon() {
+  const t = today(), j = Store.all("job:").filter(x => x.status === "Saved" && x.when >= t && x.when <= shift(t, 21)).sort((a, b) => a.when.localeCompare(b.when))[0];
+  return j ? `<p class="nudge">${esc(j.name)} closes on ${nice(j.when, { day: "numeric", month: "long" })}. <button class="btn sm quiet" data-act="go" data-v="projects">Open it</button></p>` : "";
 }
 
 /* ---------- Skills ---------- */
@@ -240,18 +277,21 @@ function vGre() {
 /* ---------- Projects ---------- */
 const PF = [["name", "Name", "text", 1], ["what", "What does it do, in one sentence?", "text", 1], ["status", "Where is it?", ["Idea", "Building", "Live", "Paused"]], ["repo", "Code link", "url"], ["live", "Live link", "url"], ["how", "How does it work?", "area"], ["hard", "What was hard, and how did I fix it?", "area"], ["next", "What would I improve?", "area"]];
 const CF = [["name", "College or programme", "text", 1], ["country", "Country", "text"], ["status", "How do I feel about it?", ["Curious", "Shortlist", "Applying", "No"]], ["test", "Tests it asks for", "text"], ["when", "When applications close", "text"], ["cost", "Rough cost", "text"], ["link", "Link", "url"], ["notes", "What I found out", "area"]];
+const JF = [["name", "Job and company", "text", 1], ["status", "Where is it?", ["Saved", "Applied", "Interviewing", "Offer", "Closed"]], ["when", "Closes on", "date"], ["link", "Link", "url"], ["who", "Who could refer or recommend me?", "text"], ["fit", "Why me? Three reasons", "area"], ["notes", "Next step", "area"]];
 function recForm(kind, F, r, btn) {
   return `<form class="stack" data-form="${kind}" ${r ? `data-key="${esc(r.key)}"` : ""}>${F.map(([n, l, t, req]) => `<label class="field"><span>${l}</span>${Array.isArray(t) ? `<select name="${n}">${t.map(o => `<option ${r && r[n] === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : t === "area" ? `<textarea name="${n}" rows="2">${esc(r ? r[n] : "")}</textarea>` : `<input name="${n}" type="${t}" ${req ? "required" : ""} value="${esc(r ? r[n] : "")}">`}</label>`).join("")}<div class="row"><button class="btn">${btn}</button>${r ? `<button type="button" class="btn quiet" data-act="edit" data-key="">Cancel</button>` : ""}</div></form>`;
 }
 function recCard(r, F, kind) {
   if (editing === r.key) return `<div class="rec">${recForm(kind, F, r, "Save changes")}</div>`;
-  return `<div class="rec"><div class="rec-h"><b>${esc(r.name)}</b><span class="pill">${esc(r.status)}</span></div>${F.filter(([n]) => !["name", "status"].includes(n) && r[n]).map(([n, l, t]) => `<p><span class="lab">${l}</span> ${t === "url" ? (link(r[n]) ? `<a href="${link(r[n])}" target="_blank" rel="noopener">Open</a>` : esc(r[n])) : esc(r[n]).replace(/\n/g, "<br>")}</p>`).join("")}<div class="row"><button class="btn sm quiet" data-act="edit" data-key="${esc(r.key)}">Edit</button><button class="btn sm quiet" data-act="del" data-key="${esc(r.key)}">Remove</button></div></div>`;
+  return `<div class="rec"><div class="rec-h"><b>${esc(r.name)}</b><span class="pill">${esc(r.status)}</span></div>${F.filter(([n]) => !["name", "status"].includes(n) && r[n]).map(([n, l, t]) => `<p><span class="lab">${l}</span> ${t === "url" ? (link(r[n]) ? `<a href="${link(r[n])}" target="_blank" rel="noopener">Open</a>` : esc(r[n])) : t === "date" ? nice(r[n]) : esc(r[n]).replace(/\n/g, "<br>")}</p>`).join("")}<div class="row"><button class="btn sm quiet" data-act="edit" data-key="${esc(r.key)}">Edit</button><button class="btn sm quiet" data-act="del" data-key="${esc(r.key)}">Remove</button></div></div>`;
 }
 function vProjects() {
-  const pr = Store.all("proj:").sort((a, b) => b.c - a.c), lg = Store.all("log:").sort((a, b) => b.c - a.c), shown = Object.values(SKILLS).filter(s => proofOf(s.id).url);
+  const live = r => r.status !== "Closed", jb = Store.all("job:").sort((a, b) => (a.when || "9").localeCompare(b.when || "9")), pr = Store.all("proj:").sort((a, b) => b.c - a.c), lg = Store.all("log:").sort((a, b) => b.c - a.c), shown = Object.values(SKILLS).filter(s => proofOf(s.id).url);
   return `<header class="top"><h1>Projects</h1><p>Things you built and can explain. This is what you show people.</p></header><h2 class="between">Main project</h2>${skillCard("nova", true)}<h2 class="between">Also building</h2>${["films", "carlab", "tinydb", "opensource", "experiments"].map(x => skillCard(x)).join("")}${shown.length ? `<section class="card"><h2>What I can show</h2><ul class="plainlist">${shown.map(s => `<li><b>${esc(s.name)}</b> ${link(proofOf(s.id).url) ? `<a href="${link(proofOf(s.id).url)}" target="_blank" rel="noopener">Open</a>` : esc(proofOf(s.id).url)}</li>`).join("")}</ul></section>` : ""}
     <div class="cols"><section class="card"><h2>My projects</h2>${pr.length ? pr.map(r => recCard(r, PF, "proj")).join("") : empty("Add anything you've made, even if it's small. Filling in the last three boxes is interview practice.")}
       ${more("addproj", "Add a project", () => recForm("proj", PF, null, "Add project"))}</section>
+    <section class="card"><h2>Jobs I want</h2>${jb.filter(live).map(r => recCard(r, JF, "job")).join("") || empty("Seen a job you like? Save it here. Only you can see this.")}
+      ${jb.some(r => !live(r)) ? more("oldjobs", `Closed (${jb.filter(r => !live(r)).length})`, () => jb.filter(r => !live(r)).map(r => recCard(r, JF, "job")).join("")) : ""}${more("addjob", "Add a job", () => recForm("job", JF, null, "Add job"))}</section>
     <section class="card"><h2>Work log</h2><p class="soft">What you did at work and what changed because of it. Keep confidential details out. It's saved privately on your devices.</p>
       <form class="stack" data-form="log"><textarea name="text" rows="2" required placeholder="What did I do, and why did it matter?" aria-label="What did I do, and why did it matter?"></textarea><button class="btn">Save</button></form>
       ${lg.length ? `<ul class="plainlist">${lg.slice(0, openD.has("logall") ? 999 : 12).map(x => `<li><b>${nice(x.d, { day: "numeric", month: "short" })}</b> ${esc(x.text)} <button class="ib" data-act="del" data-key="${esc(x.key)}" aria-label="Remove this entry">${icon("x")}</button></li>`).join("")}</ul>${lg.length > 12 ? more("logall", "Show everything", () => "") : ""}` : ""}</section></div>`;
@@ -277,6 +317,7 @@ function vProgress() {
   const recent = steps.sort((a, b) => Store.d[b.key][1] - Store.d[a.key][1]).slice(0, 12), imp = Store.get("imported"), rk = "rev:" + wk, sd = d => nice(d, { day: "numeric", month: "short" });
   const notes = Store.all("note:").sort((a, b) => (b.d || "").localeCompare(a.d || ""));
   return `<header class="top"><h1>Progress</h1><p>Look how much you've done.</p></header>
+    ${targetsCard(true)}
     <div class="tiles"><div><b>${hrs(total)}</b><span>hours this week${entries().some(e => e.e && e.d >= wk) ? ", roughly" : ""}</span></div><div><b>${steps.length}</b><span>steps finished</span></div><div><b>${shown}</b><span>days you showed up</span></div><div><b>${stuck()}</b><span>things that stuck</span></div></div>
     <div class="cols"><section class="card"><h2>This week by area</h2>${rows.length ? `<div class="hb">${rows.map(a => `<div class="hb-r" tabindex="0" data-tip="${esc(AREAS[a].name)}: ${hrs(sum[a])} hours"><span>${AREAS[a].name}</span><div><i class="c${AREAS[a].slot}" style="width:${100 * sum[a] / max}%"></i></div><b>${hrs(sum[a])} h</b></div>`).join("")}</div>` : empty("Tick something off and it shows up here.")}
       ${more("addmins", "Add time I forgot to log", () => `<form class="stack" data-form="mins"><input name="d" type="date" required max="${t}" value="${t}" aria-label="Date"><select name="a" aria-label="Area">${Object.entries(AREAS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select><input name="m" type="number" min="5" max="900" step="5" required placeholder="Minutes" aria-label="Minutes"><button class="btn">Add time</button></form>`)}</section>
@@ -372,6 +413,7 @@ const ACT = {
     toast("Good. Here's the next one.", () => { Store.del("done:" + id); savePlan(t, old); });
   },
   task(b) { const k = b.dataset.key, v = Store.get(k); if (v) Store.put(k, { ...v, done: v.done ? "" : today() }); },
+  gentle(b) { const k = b.dataset.key; Store.get(k) ? Store.del(k) : Store.put(k, { gentle: true }); },
   flag(b) { const k = b.dataset.key; Store.get(k) ? Store.del(k) : Store.put(k, { done: true }); },
   size(b) { const t = today(), p = build(t, b.dataset.s); savePlan(t, p); openD.delete("size"); },
   swap(b) { const id = b.dataset.id; planEdit(p => { const skip = new Set(p.items), mine = STEP[id] ? STEP[id].lane : "", c = Object.keys(LANES).filter(l => l !== mine).map(l => nextStep(l, skip)).filter(Boolean); if (c.length) p.items[p.items.indexOf(id)] = c[Math.floor(Math.random() * c.length)]; }); },
@@ -383,7 +425,7 @@ const ACT = {
   proof(b) { const k = "sk:" + b.dataset.s, f = b.dataset.f; if (f === "built" && proofOf(b.dataset.s).url) return toast("Your link is the proof. Clear the link to undo this."); const v = Store.get(k) || {}; Store.put(k, { ...v, [f]: !v[f] }); },
   pin(b) { const s = b.dataset.s; Store.put("pin:" + LANE_OF[s], { skill: s }); toast(`${SKILLS[s].name} is next. You'll see it in new daily lists.`); },
   del(b) { const k = b.dataset.key, v = Store.get(k); Store.del(k); toast("Removed.", () => Store.put(k, v)); },
-  edit: b => { if (!b.dataset.key) { delete drafts[["proj", editing].join("|")]; delete drafts[["col", editing].join("|")]; saveDrafts(); } editing = b.dataset.key; },
+  edit: b => { if (!b.dataset.key) { delete drafts[["proj", editing].join("|")]; delete drafts[["col", editing].join("|")]; delete drafts[["job", editing].join("|")]; saveDrafts(); } editing = b.dataset.key; },
   quiz() { const h = Store.all("word:").filter(w => !w.ok), o = h.filter(w => !flash || w.key !== flash.key), l = o.length ? o : h; flash = l.length ? { key: l[Math.floor(Math.random() * l.length)].key } : null; },
   reveal: () => { flash.show = true; },
   knew(b) { const v = Store.get(b.dataset.key); Store.put(b.dataset.key, { ...v, ok: true }); flash = null; },
@@ -410,7 +452,7 @@ const FORM = {
   start: f => { Store.put("set:start", { date: f.date }); toast("Start date saved."); },
   code: f => { const c = Sync.clean(f.code); c ? Sync.setCode(c) : toast("That code doesn't look right. It's 20 letters and numbers."); }
 };
-["proj", "col"].forEach(k => FORM[k] = (f, el) => { const key = el.dataset.key || `${k}:${uid()}`; Store.put(key, { ...f, c: (Store.get(key) || {}).c || Date.now() }); editing = ""; });
+["proj", "col", "job"].forEach(k => FORM[k] = (f, el) => { const key = el.dataset.key || `${k}:${uid()}`; Store.put(key, { ...f, c: (Store.get(key) || {}).c || Date.now() }); editing = ""; });
 
 document.addEventListener("click", e => {
   const n = e.target.closest("[data-nav]"); if (n) return go(n.dataset.nav);

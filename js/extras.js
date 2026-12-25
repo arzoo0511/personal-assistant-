@@ -4,11 +4,11 @@ let S = null, query = "";
 const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- help on a step ---------- */
-const HB = { "Arrays and hashing": "hash-table", "Two pointers": "array", "Sliding window": "array", "Stack": "stack", "Binary search": "sorting-searching", "Linked lists": "linked-list", "Trees": "tree", "Heaps": "heap", "Backtracking": "recursion", "Tries": "trie", "Graphs": "graph", "1-D dynamic programming": "dynamic-programming", "Intervals and greedy": "interval", "Advanced graphs": "graph", "2-D dynamic programming": "dynamic-programming", "Maths and bits": "binary" };
+const HB = { "Arrays and hashing": "hash-table", "Two pointers": "array", "Sliding window": "array", "Prefix sums": "array", "Stack": "stack", "Binary search": "sorting-searching", "Linked lists": "linked-list", "Trees": "tree", "Heaps": "heap", "Backtracking": "recursion", "Tries": "trie", "Graphs": "graph", "1-D dynamic programming": "dynamic-programming", "Intervals and greedy": "interval", "Advanced graphs": "graph", "2-D dynamic programming": "dynamic-programming", "Maths and bits": "binary" };
 Object.values(STEP).forEach(s => { const m = s.title.match(/^New pattern: (.+)/); if (m && HB[m[1]]) s.url = `https://www.techinterviewhandbook.org/algorithms/${HB[m[1]]}/`; });
 const probsOf = s => s.skill !== "dsa" ? [] : s.title.startsWith("Read the arrays") ? ["Contains Duplicate"] : s.title === "Solve Valid Anagram and Two Sum" ? ["Valid Anagram", "Two Sum"] : [s.title.replace(/^Solve /, "")].filter(n => PROBLEMS[n]);
 const patternOf = n => (DSA.find(([, l]) => l.split("|").includes(n)) || ["Arrays and hashing"])[0];
-const speaks = s => SKILLS[s.skill].say || /out loud|explain|record|^Prove it|in two minutes/i.test(s.title);
+const speaks = s => SKILLS[s.skill].say || /out loud|explain|record|^Prove it|in (two|three) minutes|^Story \d|^Introduce yourself|^Defend your|^Say the cost/i.test(s.title);
 const proofRow = s => { const k = proofOf(s.id); return `<div class="proof">${[["built", "I built something with it"], ["said", "I explained it out loud"]].map(([f, x]) => `<div class="tick">${box(!!k[f], "proof", `data-s="${s.id}" data-f="${f}"`, x)}<span>${x}</span></div>`).join("")}</div>`; };
 const linksTo = l => `<div class="links">${l.map(n => `<a class="btn sm quiet" href="${link(PROBLEMS[n][0])}" target="_blank" rel="noopener">${esc(n)}</a>`).join("")}</div>`;
 const notHard = p => (p === "Arrays and hashing" ? ["Contains Duplicate", "Valid Anagram", "Two Sum"] : []).concat(DSA.find(d => d[0] === p)[1].split("|")).filter(n => PROBLEMS[n][2] !== "Hard");
@@ -150,7 +150,7 @@ function setWord() {
   if (!c) return wordsDone(Math.max(1, Math.min(30, Math.round((Date.now() - S.at) / 60e3))));
   if (!c.ask) return;
   /* first it asks for the meaning. From the second day it asks for the word itself, which is what the test does. */
-  const no = new Set(CLASH.filter(g => g.includes(c.w.w)).flat()), mine = new Set(roots(c.w.m)), kind = kindOf(c.w.m), r = Store.get(c.w.key), far = DECK.filter(x => x.w !== c.w.w && x.set !== c.w.set && !no.has(x.w) && !roots(x.m).some(y => mine.has(y)));
+  const no = new Set(CLASH.filter(g => g.includes(c.w.w)).flat()), mine = new Set(roots(c.w.m)), kind = kindOf(c.w.m), r = Store.get(c.w.key), far = DECK.filter(x => x.w !== c.w.w && x.m !== c.w.m && x.set !== c.w.set && !no.has(x.w) && !roots(x.m).some(y => mine.has(y)));
   const same = far.filter(x => kindOf(x.m) === kind), three = []; for (const x of [...mix(same), ...mix(far)]) if (three.length < 3 && !three.some(y => y.m === x.m || y.w === x.w)) three.push(x);
   c.gap = !c.isNew && !!r && inText(c.w.w).test(c.w.ex); S.right = c.gap ? c.w.w : c.w.m; S.opts = mix([S.right, ...three.map(x => c.gap ? x.w : x.m)]);
 }
